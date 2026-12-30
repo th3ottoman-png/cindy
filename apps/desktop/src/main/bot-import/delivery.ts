@@ -38,7 +38,10 @@ async function telegram(env: CompanionEnvironment, delivery: ImportedDelivery, m
     const data = object(await response.json()); assertOwner();
     if (!response.ok || data.ok !== true) throw new Error('Delivery failed');
     return object(data.result);
-  } catch { throw new CompanionImportError('DELIVERY_FAILED'); }
+  } catch (error) {
+    if (error instanceof CompanionImportError) throw error;
+    throw new CompanionImportError('DELIVERY_FAILED');
+  }
 }
 
 /** Reads the actual destination and bot identity; never sends a test message during migration. */

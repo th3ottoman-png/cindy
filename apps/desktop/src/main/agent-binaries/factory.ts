@@ -48,6 +48,9 @@ function getInstallRoot(installSubdir: string): string {
 }
 
 function getVersionDir(installSubdir: string, version: string): string {
+  if (!version || version === '.' || version === '..' || /[/\\]/.test(version)) {
+    throw new Error(`Invalid binary version: ${version}`);
+  }
   return path.join(getInstallRoot(installSubdir), version);
 }
 

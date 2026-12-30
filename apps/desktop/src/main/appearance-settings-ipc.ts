@@ -59,19 +59,32 @@ export function registerAppearanceSettingsIpc(): void {
   // Local Desktop appearance only: no remote allowlist and no renderer-supplied path.
   ipcMain.handle('appearance-settings:ensure-wallpaper-video', async (event, id: unknown) => {
     assertTrustedAppRendererEvent(event);
-    const { ensureWallpaperVideo } = await import('./wallpaper-video.js');
-    const result = await ensureWallpaperVideo(id, (progress) => {
-      event.senderFrame?.send(WALLPAPER_DOWNLOAD_PROGRESS_CHANNEL, progress);
-    });
-    return result;
+    try {
+      const { ensureWallpaperVideo } = await import('./wallpaper-video.js');
+      return await ensureWallpaperVideo(id, (progress) => {
+        event.senderFrame?.send(WALLPAPER_DOWNLOAD_PROGRESS_CHANNEL, progress);
+      });
+    } catch (error) {
+      throwIpcError(
+        extractIpcError(error)?.code === 'INVALID_PARAMS' ? 'INVALID_PARAMS' : 'INTERNAL',
+        'Unable to prepare wallpaper video',
+      );
+    }
   });
 
   ipcMain.handle('appearance-settings:ensure-wallpaper-image', async (event, id: unknown) => {
     assertTrustedAppRendererEvent(event);
-    const { ensureWallpaperImage } = await import('./wallpaper-video.js');
-    return ensureWallpaperImage(id, (progress) => {
-      event.senderFrame?.send(WALLPAPER_DOWNLOAD_PROGRESS_CHANNEL, progress);
-    });
+    try {
+      const { ensureWallpaperImage } = await import('./wallpaper-video.js');
+      return await ensureWallpaperImage(id, (progress) => {
+        event.senderFrame?.send(WALLPAPER_DOWNLOAD_PROGRESS_CHANNEL, progress);
+      });
+    } catch (error) {
+      throwIpcError(
+        extractIpcError(error)?.code === 'INVALID_PARAMS' ? 'INVALID_PARAMS' : 'INTERNAL',
+        'Unable to prepare wallpaper image',
+      );
+    }
   });
 
   ipcMain.handle('appearance-settings:import-wallpaper', async (event) => {

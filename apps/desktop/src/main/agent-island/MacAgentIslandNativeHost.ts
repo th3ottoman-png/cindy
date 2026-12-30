@@ -254,11 +254,13 @@ export class MacAgentIslandNativeHost {
   private async ensureStarted(): Promise<boolean> {
     if (this.ready && this.child) return true;
     if (this.starting) return this.starting;
-    this.starting = this.startChildProcess()
-      .finally(() => {
+    const startPromise = this.startChildProcess().finally(() => {
+      if (this.starting === startPromise) {
         this.starting = null;
-      });
-    return this.starting;
+      }
+    });
+    this.starting = startPromise;
+    return startPromise;
   }
 
   private async startChildProcess(): Promise<boolean> {

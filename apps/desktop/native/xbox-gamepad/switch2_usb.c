@@ -7,6 +7,7 @@
 #include <IOKit/usb/IOUSBLib.h>
 
 #include <pthread.h>
+#include <stdatomic.h>
 #include <stdio.h>
 #include <string.h>
 #include <unistd.h>
@@ -18,7 +19,7 @@
 static pthread_mutex_t g_lock = PTHREAD_MUTEX_INITIALIZER;
 static pthread_t g_thread;
 static bool g_thread_started = false;
-static volatile bool g_stop = false;
+static atomic_bool g_stop = false;
 static Switch2UsbState g_state;
 
 static IOUSBInterfaceInterface **g_iface = NULL;
@@ -427,9 +428,11 @@ void switch2_usb_shutdown(void) {
   }
   g_stop = true;
   pthread_t thread = g_thread;
-  g_thread_started = false;
   pthread_mutex_unlock(&g_lock);
   pthread_join(thread, NULL);
+  pthread_mutex_lock(&g_lock);
+  g_thread_started = false;
+  pthread_mutex_unlock(&g_lock);
   close_iface();
   mark_absent();
 }

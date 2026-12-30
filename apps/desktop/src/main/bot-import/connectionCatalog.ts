@@ -257,7 +257,11 @@ export function restoreImportedArguments(value: Record<string, unknown>, schema:
         const children = candidates.flatMap((current, index) => {
           const matched = Object.hasOwn(properties[index]!, originalKey) ? [properties[index]![originalKey]] : [];
           for (const [pattern, constraint] of Object.entries(object(current.patternProperties) ?? {})) {
-            if (new RegExp(pattern).test(originalKey)) matched.push(constraint);
+            try {
+              if (new RegExp(pattern).test(originalKey)) matched.push(constraint);
+            } catch {
+              // Ignore invalid regex patterns from external tool schemas.
+            }
           }
           return matched.length ? matched : [current.additionalProperties];
         });

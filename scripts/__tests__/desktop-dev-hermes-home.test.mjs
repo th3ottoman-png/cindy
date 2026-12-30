@@ -19,7 +19,13 @@ test('defaults to Cindy own home when the launcher exports nothing', () => {
 test('never lets the daily Hermes home reach the dev app', () => {
   const daily = path.join(HOME, '.hermes');
 
-  for (const configured of [daily, `${daily}${path.sep}`, path.join(daily, 'nested')]) {
+  for (const configured of [
+    daily,
+    `${daily}${path.sep}`,
+    path.join(daily, 'nested'),
+    ['~', '.hermes'].join('/'),
+    ['~', '.hermes', 'nested'].join('/'),
+  ]) {
     assert.equal(resolveDesktopDevHermesHome({ HERMES_HOME: configured }, HOME), CINDY_HOME);
   }
 });

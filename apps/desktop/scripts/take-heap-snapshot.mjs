@@ -218,7 +218,10 @@ function takeSnapshot(wsUrl, outPath) {
       return id;
     };
 
+    let settled = false;
     const cleanup = (err) => {
+      if (settled) return;
+      settled = true;
       try { ws.close(); } catch { /* ignore */ }
       try { fs.closeSync(fd); } catch { /* ignore */ }
       if (err) reject(err);
@@ -267,7 +270,11 @@ function takeSnapshot(wsUrl, outPath) {
 
     ws.addEventListener('error', () => cleanup(new Error('ws error during snapshot')));
     ws.addEventListener('close', () => {
-      if (bytes === 0) cleanup(new Error('ws closed before any chunks received'));
+      cleanup(new Error(
+        bytes === 0
+          ? 'ws closed before any chunks received'
+          : `ws closed before snapshot completed (${bytes} bytes written)`
+      ));
     });
   });
 }

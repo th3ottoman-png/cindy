@@ -91,7 +91,15 @@ export function onAppSessionInvalidated(listener: () => void): () => void {
 }
 
 function invalidateSessionRequests(): void {
-  for (const listener of sessionInvalidationListeners) listener();
+  for (const listener of sessionInvalidationListeners) {
+    try {
+      listener();
+    } catch (error) {
+      log.warn('app session invalidation listener failed', {
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
 }
 
 /**

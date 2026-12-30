@@ -29,7 +29,7 @@ export function commandLiteralRedactions(literals: string[], environmentValues: 
     structured.push({ id: `command_${structured.length}`, format: 'command-env', value });
     try {
       const parsed: unknown = JSON.parse(value);
-      if (maskLiterals && typeof parsed === 'string' && literalSet.has(value)) values.push(parsed);
+      if (maskLiterals && typeof parsed === 'string' && parsed.length > 0 && literalSet.has(value)) values.push(parsed);
       if ((parsed && typeof parsed === 'object') || typeof parsed === 'string') {
         structured.push({ id: `command_${structured.length}`, format: 'command-env', value: parsed });
       }
@@ -37,7 +37,7 @@ export function commandLiteralRedactions(literals: string[], environmentValues: 
   }
   values.push(...Object.values(importedContentRedactions({ env: {}, mcp: [], credentials: structured })));
   const secrets: Record<string, string> = {};
-  for (const [index, value] of [...new Set(values)].entries()) {
+  for (const [index, value] of [...new Set(values.filter((v) => v.length > 0))].entries()) {
     secrets[`command_literal_${index}`] = value;
     const escaped = JSON.stringify(value).slice(1, -1);
     if (escaped !== value) secrets[`command_literal_${index}_json`] = escaped;
