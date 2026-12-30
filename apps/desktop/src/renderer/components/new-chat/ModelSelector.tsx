@@ -10,6 +10,7 @@ import {
   useState,
   useMemo,
   useEffect,
+  useLayoutEffect,
   useRef,
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
@@ -84,7 +85,12 @@ import {
   type AgentKind,
 } from '@/hooks/useAgentCapabilities';
 import { isForeignHermesModelId } from '@/lib/hermesModelId';
-import { invalidateHermesModelCatalog, useHermesModelCatalog } from '@/hooks/useHermesModelCatalog';
+import {
+  groupHermesModels,
+  invalidateHermesModelCatalog,
+  useHermesModelCatalog,
+  type HermesModelGroup,
+} from '@/hooks/useHermesModelCatalog';
 import { useApiKey } from '@/hooks/useApiKey';
 import { useConnectedSource } from '@/hooks/useConnectedSource';
 import { useGatewayModelPricing, useReferenceModelPricing } from '@/hooks/useModelPricing';
@@ -1530,6 +1536,12 @@ function ModelSelectorContentView({
   const previousSelectionRef = useRef<{ modelId: string; sourceId: string | null } | null>(null);
   // 选中行对齐是程序化滚动,它触发的 scroll 事件不代表用户意图,不应收起行配置浮层。
   const suppressScrollDismissRef = useRef(false);
+  // Once the user has scrolled, a background catalog refresh must not take the list back to the
+  // selected row. A new search starts over.
+  const userScrolledRef = useRef(false);
+  useEffect(() => {
+    userScrolledRef.current = false;
+  }, [query]);
   const closeOptionsTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const closeOptionsPanel = useCallback(() => {
@@ -2334,6 +2346,31 @@ function ModelSelectorContentView({
     remoteProviders.modelVisibilityOverrides,
   ]);
 
+  // Hermes lists well over a thousand models: one closed group per provider, one open at a time.
+  // A search opens every group that has a match.
+  const hermesGroups = useMemo(
+    () =>
+      agentKind === 'hermes' && flatModels
+        ? groupHermesModels(flatModels, hermesCatalog.endpointStatuses, hermesCatalog.provider)
+        : null,
+    [agentKind, flatModels, hermesCatalog.endpointStatuses, hermesCatalog.provider],
+  );
+  const [openHermesGroup, setOpenHermesGroup] = useState<string | null>(null);
+  const toggleHermesGroup = (id: string) => {
+    closeOptionsPanel();
+    userScrolledRef.current = true;
+    setOpenHermesGroup((current) => (current === id ? null : id));
+  };
+  // Closing a long group above the clicked one moves everything up; keep the clicked one in view.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list || !openHermesGroup) return;
+    const group = Array.from(
+      list.querySelectorAll<HTMLElement>('[data-hermes-model-group]'),
+    ).find((el) => el.dataset.hermesModelGroup === openHermesGroup);
+    if (group) list.scrollTop = group.offsetTop;
+  }, [openHermesGroup]);
+
   // 选中判定:flat 模式只比模型 id;分段模式还要比供应商(同模型多供应商下只高亮当前来源那行)。
   // 浏览目标引擎态恒 false:当前会话模型属于旧引擎,目标列表里同 id 行(如 gpt-5.5
   // 两家都提供)高亮会误导成「已选中」。
@@ -2376,7 +2413,7 @@ function ModelSelectorContentView({
         previousSelection !== null &&
         (previousSelection.modelId !== modelId || previousSelection.sourceId !== activeSourceId);
       previousSelectionRef.current = { modelId, sourceId: activeSourceId };
-      if (selectionChanged) {
+      if (selectionChanged || userScrolledRef.current) {
         flashScrollbar(el);
         return;
       }
@@ -2972,6 +3009,57 @@ function ModelSelectorContentView({
 
   // ── 单个模型行 ───────────────────────────────────────────────────────────
   // provider 非空(分段模式)→ 名字前缀该来源的 mark;null(flat / device-link)→ 无前缀。
+  const renderHermesGroup = (group: HermesModelGroup) => {
+    const searching = query.trim().length > 0;
+    if (searching && group.models.length === 0) return null;
+    const open = searching || openHermesGroup === group.id;
+    const current = group.models.find((model) => isSelectedRow(null, model.id));
+    const available = group.models.length > 0;
+    return (
+      <div key={group.id} data-hermes-model-group={group.id} role="group" aria-label={group.label}>
+        <div {...menuSkipAttrs} className="sticky top-0 z-10 bg-[var(--model-dropdown-bg)]">
+          <button
+            type="button"
+            data-testid={`hermes-picker-endpoint-${group.id}`}
+            aria-expanded={open}
+            disabled={interactionDisabled || searching || !available}
+            title={group.error}
+            onClick={() => toggleHermesGroup(group.id)}
+            className={cn(
+              COMPOSER_MENU_ROW,
+              'flex w-full items-center gap-2 px-3 py-2 text-left',
+              'enabled:hover:bg-sidebar-item-hover focus-visible:bg-sidebar-item-hover',
+              !available && 'opacity-50',
+            )}
+          >
+            <ChevronDown
+              size={14}
+              className={cn(
+                'shrink-0 text-[var(--text-tertiary)] transition-transform duration-[var(--motion-instant)]',
+                !open && '-rotate-90',
+              )}
+            />
+            <span className="shrink-0 font-medium">{group.label}</span>
+            <span className="min-w-0 flex-1 truncate text-12 text-[var(--text-tertiary)]">
+              {current?.displayName}
+            </span>
+            {current && <Check size={14} className="shrink-0 text-[var(--model-item-check)]" />}
+            <span
+              data-testid={`hermes-picker-endpoint-status-${group.id}`}
+              className="shrink-0 text-12 text-[var(--text-tertiary)]"
+            >
+              {group.status === 'online' ? group.models.length : group.status}
+            </span>
+          </button>
+        </div>
+        {open && (
+          <div className="flex flex-col gap-0.5 pl-4">
+            {group.models.map((model) => renderModelItem(null, model))}
+          </div>
+        )}
+      </div>
+    );
+  };
   const renderModelItem = (provider: ProviderView | null, model: RowModel) => {
     const providerId = provider?.id ?? null;
     const isSelected = isSelectedRow(providerId, model.id);
@@ -3949,6 +4037,7 @@ function ModelSelectorContentView({
             suppressScrollDismissRef.current = false;
             return;
           }
+          userScrolledRef.current = true;
           // 滚动不派发 pointerleave,行级配置浮层会跟着滚出视口的锚点行跑到菜单外 → 一滚动就收起。
           if (editing) closeOptionsPanel();
         }}
@@ -3999,6 +4088,11 @@ function ModelSelectorContentView({
                 </div>
               </div>
             ))
+        ) : hermesGroups ? (
+          <>
+            {hermesGroups.homeDefault && renderModelItem(null, hermesGroups.homeDefault)}
+            {hermesGroups.groups.map(renderHermesGroup)}
+          </>
         ) : (
           (flatModels ?? []).map((m) => renderModelItem(null, m))
         )}
@@ -4006,40 +4100,6 @@ function ModelSelectorContentView({
 
       {agentKind === 'hermes' && (
         <>
-          {hermesCatalog.endpointStatuses.length > 0 && (
-            <>
-              <div className="mx-1 h-px bg-[var(--model-dropdown-border)]" />
-              <div
-                data-testid="hermes-endpoint-discovery-statuses"
-                className="flex flex-col gap-1 px-3 py-1.5 text-12 text-[var(--text-tertiary)]"
-              >
-                {hermesCatalog.endpointStatuses.map((endpoint) => (
-                  <div
-                    key={endpoint.id}
-                    data-testid={`hermes-picker-endpoint-${endpoint.id}`}
-                    className="flex items-center justify-between gap-2"
-                  >
-                    <span className="truncate font-mono text-[var(--text-secondary)]">
-                      {endpoint.id}
-                    </span>
-                    <span
-                      data-testid={`hermes-picker-endpoint-status-${endpoint.id}`}
-                      className={cn(
-                        'shrink-0',
-                        endpoint.status === 'online'
-                          ? 'text-[var(--status-success-fg,var(--text-secondary))]'
-                          : 'text-[var(--text-tertiary)]',
-                      )}
-                    >
-                      {endpoint.status === 'online'
-                        ? `online · ${endpoint.modelCount} loaded`
-                        : endpoint.status}
-                    </span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
           <div className="mx-1 h-px bg-[var(--model-dropdown-border)]" />
           <div className="flex items-center justify-between gap-2">
             <button

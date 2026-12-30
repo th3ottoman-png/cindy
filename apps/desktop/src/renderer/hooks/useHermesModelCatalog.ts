@@ -120,6 +120,54 @@ export function buildDiscoveredEndpointDescriptors(
   return { descriptors, endpointStatuses };
 }
 
+export interface HermesModelGroup {
+  /** The endpoint id, or `home` for rows that come from the home provider itself. */
+  id: string;
+  label: string;
+  status: ProviderFileEndpointStatus;
+  error?: string;
+  /** Rows of this provider, named without the ` (<endpoint>)` suffix the group already shows. */
+  models: ModelDescriptor[];
+}
+
+/**
+ * Split the picker rows by provider: one group per configured endpoint in providers.yaml order
+ * (offline ones too, without models), after the home provider's own rows when it has any.
+ */
+export function groupHermesModels(
+  models: readonly ModelDescriptor[],
+  endpointStatuses: readonly HermesEndpointStatusSummary[],
+  homeProvider: string | null,
+): { homeDefault: ModelDescriptor | null; groups: HermesModelGroup[] } {
+  const groups = new Map<string, HermesModelGroup>(
+    endpointStatuses.map(({ id, status, error }) => [
+      id,
+      { id, label: id, status, ...(error ? { error } : {}), models: [] },
+    ]),
+  );
+  const homeRows: ModelDescriptor[] = [];
+  let homeDefault: ModelDescriptor | null = null;
+  for (const model of models) {
+    if (model.id === 'hermes-default') {
+      homeDefault = model;
+      continue;
+    }
+    // The suffix tells an endpoint row from a home row such as `openai/gpt` whose vendor prefix
+    // happens to equal an endpoint id.
+    const endpoint = groups.get(model.id.slice(0, model.id.indexOf('/')));
+    const suffix = endpoint ? ` (${endpoint.id})` : '';
+    if (endpoint && model.displayName.endsWith(suffix)) {
+      endpoint.models.push({ ...model, displayName: model.displayName.slice(0, -suffix.length) });
+    } else {
+      homeRows.push(model);
+    }
+  }
+  const home: HermesModelGroup[] = homeRows.length
+    ? [{ id: 'home', label: homeProvider ?? 'Home provider', status: 'online', models: homeRows }]
+    : [];
+  return { homeDefault, groups: [...home, ...groups.values()] };
+}
+
 /** providers.yaml may omit the `/v1` that config.yaml spells out. */
 export function comparableBaseUrl(url: string): string {
   return url.trim().replace(/\/+$/, '').replace(/\/v1$/, '');

@@ -10,6 +10,33 @@ was weaker, the weaker label is used and the roadmap row reflects it.
 
 ---
 
+## 2026-12-30 (bo) - 1.16 Model menu keeps its scroll position and groups by provider: `live-proven`
+
+- **Symptom (owner):** scrolling the Hermes model menu jumps back to the top; far too many models at once.
+- **Cause, measured in the dev app:** the catalog polls every 15 s and builds new rows each time. The "keep the selected
+  row visible" effect in `ModelSelector.tsx` then set `scrollTop = 0` (logged at 13.4 s and 28.4 s). Nothing else moved the
+  list. All 1,486 rows were rendered at once.
+- **Changed:** `ModelSelector.tsx` - after the user scrolls, list changes no longer realign (a new search starts over); Hermes
+  rows sit in one closed group per provider, one open at a time, header pinned while scrolling, a search shows matches from
+  every group. The separate provider status rows moved into the group headers. `useHermesModelCatalog.ts` -
+  `groupHermesModels`. New test `hermesModelMenuGroups.test.tsx`. `design-inventory.md` regenerated.
+- **Live (dev app, copied Hermes home):** 35 s of scrolling through 460 OpenRouter rows, no jump; search `hy4-flash` lists four
+  providers; a pick from the TokenHub group and the home default both answered.
+- **Owner's Hermes home (owner request):** default and `fallback_model` are now `hy4-flash` on TokenHub; `mimo-v2.6-pro` is gone.
+  Written with `writeHermesDefaultRoute` / `writeHermesFallbackModel`, the functions behind the daemon RPCs. Backup:
+  `config.yaml.bak-2026-12-30-hy4-flash`.
+- **Live (packaged `/Applications/Cindy.app`, built 19:13):** 20 s of scrolling in the OpenRouter group, no jump; a new chat on the
+  home default (`hy4-flash`) answered. Previous app: `~/.cindy-harness/backups/Cindy-app-before-2026-12-30-menu/`.
+- **Gates:** typecheck, hygiene, `test:runner` and every workspace except maker-core green in the full run. maker-core had one red:
+  `doctor/__tests__/cli.test.ts` read the Mac's real process list and failed because the owner's Cindy was open. The sandbox now has
+  its own `ps`; all 79 doctor tests pass with Cindy open. The full run was not repeated after that test-only fix.
+- **Open:** default and backup share one provider, so a TokenHub outage takes out both. A bare `vitest run` in maker-core also runs
+  integration tests outside the gate; six failed (3 Claude context-window, 3 Pi image) and were not investigated.
+  On the committed branch alone, two `chatInputModelSelectorRouting.test.ts` tests fail, with or without this change: they need the
+  owner's uncommitted `ChatInput.tsx`. They pass in the working tree. Fix by committing that work before merging PR 13.
+
+---
+
 ## 2026-12-30 (bn) - 1.15 Pick any model and have it run (ADR 0016): `live-proven`
 
 - **Symptom (owner):** the model cannot be changed. Reproduced in the dev app: picking `hy4-flash` snapped back to
