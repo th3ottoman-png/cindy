@@ -10,6 +10,20 @@ was weaker, the weaker label is used and the roadmap row reflects it.
 
 ---
 
+## 2026-12-30 (bp) - Owner's November working-tree changes, first two groups committed: `unit-tested`
+
+- **Changed, commit 1 (safety and crash paths):** backups skip nested secret files and refuse unsafe archive entries; IPC sender
+  checks on shortcuts and session attention; binary version names cannot leave their folder; assorted crash and race fixes.
+- **Changed, commit 2 (Hermes):** a handoff without next steps no longer invents work; steer is hidden where the agent cannot take
+  it mid-turn; context size resolves for custom endpoints; the long-turn panel collapses and can be dismissed.
+- **Verified on a clean checkout of these commits:** desktop typecheck; hermes-manager 463 tests; maker-core all but one (needs the
+  downloaded `rg`; passes in the main checkout); full desktop suite, failures re-run in the main checkout.
+- **Open:** 16 older red test files (ROADMAP Debt). Not live-proven in this session. Still uncommitted: the providers editor with
+  the OpenRouter browser (saving drops invalid entries and comments from `providers.yaml`), the auto-review pasted-text rule, the
+  Update Hermes button with the About page change, the Plugins filter, a usage-card style tweak, `docs/code-review-2026-11-15.md`.
+
+---
+
 ## 2026-12-30 (bo) - 1.16 Model menu keeps its scroll position and groups by provider: `live-proven`
 
 - **Symptom (owner):** scrolling the Hermes model menu jumps back to the top; far too many models at once.
