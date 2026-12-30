@@ -126,6 +126,20 @@ describe('writeHermesFallbackModel', () => {
 });
 
 describe('writeHermesDefaultRoute', () => {
+  it('writes key_env for a custom endpoint and drops it with the endpoint it belonged to', async () => {
+    const home = await mkdtemp(path.join(tmpdir(), 'hermes-keyenv-'));
+    const file = path.join(home, 'config.yaml');
+    await writeFile(file, 'model:\n  default: old\n  provider: openrouter\n  base_url: https://a/v1\nagent:\n  x: 1\n');
+    const custom = { model: 'hy4-flash', provider: 'custom', baseUrl: 'https://b/v1', keyEnv: 'B_API_KEY' };
+    expect(await writeHermesDefaultRoute(home, custom)).toEqual(custom);
+    const next = { model: 'm', provider: 'deepseek', baseUrl: 'https://c/v1' };
+    expect(await writeHermesDefaultRoute(home, next)).toEqual(next);
+    expect(await readFile(file, 'utf8')).toBe(
+      'model:\n  default: m\n  provider: deepseek\n  base_url: https://c/v1\nagent:\n  x: 1\n',
+    );
+    await rm(home, { recursive: true, force: true });
+  });
+
   async function withHome(initial: string | null): Promise<string> {
     const home = await mkdtemp(path.join(tmpdir(), 'hermes-config-'));
     if (initial !== null) await writeFile(path.join(home, 'config.yaml'), initial, 'utf8');

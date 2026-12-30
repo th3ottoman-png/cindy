@@ -103,6 +103,7 @@ import {
   markDefaultTupleCustomized,
   clearDefaultTupleTuningCustomization,
   resetDraftWorkspaceTargets,
+  resetHermesDraftModel,
   getFastModeForModel,
   setFastModeForModel,
   setEffortForModel,
@@ -688,6 +689,7 @@ function getCurrentRoutePath(): string {
  */
 function resetDraftWorkspaceAfterSend(): void {
   resetDraftWorkspaceTargets();
+  resetHermesDraftModel();
 }
 
 /**

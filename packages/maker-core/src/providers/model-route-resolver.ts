@@ -19,6 +19,8 @@ export interface ResolvedModelRoute {
   provider: string;
   baseUrl: string;
   apiKey?: string;
+  /** Name of the env variable the key came from. */
+  keyEnv?: string;
   /** The providers.yaml entry id this route uses (e.g. "lmstudio-local"). */
   providerId?: string;
   /** Configured context window from providers.yaml capabilities.contextLength. */
@@ -144,6 +146,7 @@ export function resolveModelRoute(
     provider: 'custom',
     baseUrl: normalizeBaseUrl(entry.baseUrl),
     ...(apiKey ? { apiKey } : {}),
+    ...(entry.keyEnv ? { keyEnv: entry.keyEnv } : {}),
     providerId: targetProviderId,
     ...(contextLength !== undefined ? { contextLength } : {}),
   };

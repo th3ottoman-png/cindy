@@ -6898,7 +6898,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       getDefaultRoute: (): Promise<{ route: { model?: string; provider?: string; baseUrl?: string } }> =>
         ipcRenderer.invoke('maker:hermes-config:get-default-route'),
       setDefaultRoute: (
-        input: { model: string; provider: string; baseUrl?: string },
+        input: { model: string; provider?: string; baseUrl?: string },
       ): Promise<{ route: { model?: string; provider?: string; baseUrl?: string } }> =>
         ipcRenderer.invoke('maker:hermes-config:set-default-route', input),
       getFallbackModel: (): Promise<{

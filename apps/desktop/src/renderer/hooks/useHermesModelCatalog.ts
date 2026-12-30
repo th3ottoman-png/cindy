@@ -73,17 +73,19 @@ export function buildHermesDescriptors(
  * Pure projection of discovered `providers.yaml` endpoints into picker
  * `ModelDescriptor` rows and online/offline endpoint status summaries (ROADMAP 2.2b).
  *
+ * A row id is `<endpoint>/<model>`: the same model on two endpoints is two choices (other
+ * price, other key), and the id alone tells the agent where to run it (`resolveModelRoute`).
+ *
  * Only `online` endpoints contribute loaded models; `offline`/`error` endpoints
  * are surfaced in `endpointStatuses` without exposing stale models.
  */
 export function buildDiscoveredEndpointDescriptors(
   endpoints: readonly ProviderFileEndpointView[],
-  existingModelIds: ReadonlySet<string> = new Set(),
 ): {
   descriptors: ModelDescriptor[];
   endpointStatuses: HermesEndpointStatusSummary[];
 } {
-  const seen = new Set<string>(existingModelIds);
+  const seen = new Set<string>();
   const descriptors: ModelDescriptor[] = [];
   const endpointStatuses: HermesEndpointStatusSummary[] = [];
 
@@ -100,12 +102,13 @@ export function buildDiscoveredEndpointDescriptors(
     if (endpoint.status !== 'online') continue;
     const contextWindow = endpoint.capabilities.contextLength ?? HERMES_CONTEXT_WINDOW;
     for (const rawId of loadedModels) {
-      const id = rawId.trim();
-      if (!id || seen.has(id)) continue;
+      const model = rawId.trim();
+      const id = `${endpoint.id}/${model}`;
+      if (!model || seen.has(id)) continue;
       seen.add(id);
       descriptors.push({
         id,
-        displayName: `${id} (${endpoint.id})`,
+        displayName: `${model} (${endpoint.id})`,
         description: `${endpoint.local ? 'Local' : 'API'} endpoint ${endpoint.id}`,
         contextWindow,
         efforts: [],
@@ -115,6 +118,11 @@ export function buildDiscoveredEndpointDescriptors(
   }
 
   return { descriptors, endpointStatuses };
+}
+
+/** providers.yaml may omit the `/v1` that config.yaml spells out. */
+export function comparableBaseUrl(url: string): string {
+  return url.trim().replace(/\/+$/, '').replace(/\/v1$/, '');
 }
 
 interface CacheEntry {
@@ -144,10 +152,16 @@ async function fetchCatalog(): Promise<HermesCatalogState> {
     window.electronAPI.maker.hermesConfig.listModels(),
     fetchDiscoveredEndpoints(),
   ]);
-  const baseDescriptors = buildHermesDescriptors(result.route ?? {}, result.models ?? []);
-  const existingIds = new Set<string>(baseDescriptors.map((d) => d.id));
-  if (result.route?.model) existingIds.add(result.route.model);
-  const discovered = buildDiscoveredEndpointDescriptors(endpoints, existingIds);
+  // When the home provider is also an online endpoint, its rows already carry these models.
+  const homeUrl = result.route?.baseUrl ? comparableBaseUrl(result.route.baseUrl) : null;
+  const homeIsEndpoint = endpoints.some(
+    (e) => e.status === 'online' && comparableBaseUrl(e.baseUrl) === homeUrl,
+  );
+  const baseDescriptors = buildHermesDescriptors(
+    result.route ?? {},
+    homeIsEndpoint ? [] : (result.models ?? []),
+  );
+  const discovered = buildDiscoveredEndpointDescriptors(endpoints);
   return {
     descriptors: [...baseDescriptors, ...discovered.descriptors],
     endpointStatuses: discovered.endpointStatuses,

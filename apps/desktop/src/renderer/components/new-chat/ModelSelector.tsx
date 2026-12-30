@@ -83,6 +83,7 @@ import {
   useAgentCapabilities,
   type AgentKind,
 } from '@/hooks/useAgentCapabilities';
+import { isForeignHermesModelId } from '@/lib/hermesModelId';
 import { invalidateHermesModelCatalog, useHermesModelCatalog } from '@/hooks/useHermesModelCatalog';
 import { useApiKey } from '@/hooks/useApiKey';
 import { useConnectedSource } from '@/hooks/useConnectedSource';
@@ -215,17 +216,6 @@ export function hermesModelDisplayFallback(
   if (agentKind !== 'hermes' || typeof modelId !== 'string') return undefined;
   const id = modelId.trim();
   return id && id !== 'hermes-default' ? id : undefined;
-}
-
-export function isForeignHermesModelId(modelId: string | null | undefined): boolean {
-  if (typeof modelId !== 'string') return false;
-  return (
-    modelId.startsWith('xai/') ||
-    modelId.startsWith('claude-') ||
-    modelId.startsWith('gpt-') ||
-    modelId.startsWith('chatgpt/') ||
-    modelId.includes('grok')
-  );
 }
 
 /**
@@ -1363,7 +1353,7 @@ function ModelSelectorContentView({
   const effectiveHermesModel = isForeignHermesModel ? undefined : modelId;
   const [hermesDefaultSetting, setHermesDefaultSetting] = useState(false);
   const handleSetHermesHomeDefault = async () => {
-    if (hermesDefaultSetting || !hermesCatalog.provider) return;
+    if (hermesDefaultSetting) return;
     const model =
       effectiveHermesModel && effectiveHermesModel !== 'hermes-default'
         ? effectiveHermesModel
@@ -1371,10 +1361,8 @@ function ModelSelectorContentView({
     if (!model) return;
     setHermesDefaultSetting(true);
     try {
-      const result = await window.electronAPI.maker.hermesConfig.setDefaultRoute({
-        model,
-        provider: hermesCatalog.provider,
-      });
+      // The id names its endpoint; main turns it into the route Hermes can run.
+      const result = await window.electronAPI.maker.hermesConfig.setDefaultRoute({ model });
       invalidateHermesModelCatalog();
       toast.success(t('newChat.modelSelector.setHermesHomeDefaultDone', {
         model: result.route.model ?? model,
@@ -4059,7 +4047,6 @@ function ModelSelectorContentView({
               disabled={
                 interactionDisabled ||
                 hermesDefaultSetting ||
-                !hermesCatalog.provider ||
                 !effectiveHermesModel ||
                 effectiveHermesModel === 'hermes-default'
               }

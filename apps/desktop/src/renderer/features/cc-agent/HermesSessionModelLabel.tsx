@@ -1,4 +1,5 @@
 import { WINDOW_NO_DRAG_STYLE } from '@/components/layout/windowDrag';
+import { isForeignHermesModelId } from '@/lib/hermesModelId';
 
 /** Read-only model shown beside the session title. Hermes sessions only (ROADMAP 1.8b). */
 export function HermesSessionModelLabel({
@@ -9,14 +10,7 @@ export function HermesSessionModelLabel({
   model: string | null | undefined;
 }) {
   if (agentKind !== 'hermes' || !model) return null;
-  const normalized =
-    model.startsWith('xai/') ||
-    model.startsWith('claude-') ||
-    model.startsWith('gpt-') ||
-    model.startsWith('chatgpt/') ||
-    model.includes('grok')
-      ? 'hermes-default'
-      : model;
+  const normalized = isForeignHermesModelId(model) ? 'hermes-default' : model;
   return (
     <span
       data-testid="hermes-session-model"

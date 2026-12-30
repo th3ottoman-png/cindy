@@ -10,6 +10,29 @@ was weaker, the weaker label is used and the roadmap row reflects it.
 
 ---
 
+## 2026-12-30 (bn) - 1.15 Pick any model and have it run (ADR 0016): `live-proven`
+
+- **Symptom (owner):** the model cannot be changed. Reproduced in the dev app: picking `hy4-flash` snapped back to
+  the home default, and the message ran on the default.
+- **Causes, each reproduced:**
+  1. `newMakerDraft.ts` `sanitize()` reset the Hermes model on every draft write (since `40c7d2cd47`). One menu click
+     writes twice, so the second write erased the pick. The reset now happens when a draft begins.
+  2. The picker read keys from the Hermes home's `.env`, the chat from `process.env`. TokenHub, Qwen and Kilo turns had no key.
+  3. Bare model ids: 738 of 1,486 rows shown, provider guessed from an in-memory list.
+  4. "Set as default" paired the new model with the old provider.
+  5. Hermes 1.1.2 `/model` moved the session to another provider and broke the next resume.
+  6. The home default was withdrawn by its provider and the `fallback_model` was rejected too; the chat showed only the
+     backup's error.
+- **Also fixed:** API keys are no longer written to `sessions.json` or returned by `session/list` (review finding C1).
+- **Live (dev app, copied Hermes home, Hermes 1.1.2):** TokenHub pick answered; switch to Cline mid-chat still knew the
+  word from before the switch; resume on the same model; Grok pick stays; set-default wrote `custom` + `key_env` and new
+  chats ran on it in Auto-review and Default permissions; dead default names both failures; no key in `sessions.json`.
+- **Open:** Hermes is 1.1.2 against a 0.22.7 pin, so chat-only refuses to start. Three routed helper calls (title one-shot,
+  prediction, routed task test) still read `process.env` only (Debt).
+- **Surprise:** `restart:desktop:remote --preserve-running` implies the shared release profile. Use the default sandbox.
+
+---
+
 ## 2026-11-16 (bm) - Full-fork CodeRabbit review (Slices A–E, `7c5bd270c9..HEAD`) & hardening fixes: `unit-tested`
 
 - **Review**: Ran `coderabbit review --agent --committed --base-commit 7c5bd270c9 --deep` across all 5 fork slices (`504` files total: Slice A `packages/maker-hermes-manager` `0` findings; Slice B `@cindy/model-providers` + `@cindy/maker-core` `78` findings; Slice C `maker-host` + `settings` UI `19` findings; Slice D `apps/desktop/src/main/maker-ipc` `0` findings; Slice E `scripts` `8` findings; `0` `critical` overall).

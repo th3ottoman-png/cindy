@@ -106,6 +106,9 @@ export function resolveSessionContextLength(params: {
   }
 
   const trimmedModel = sessionModel?.trim();
+  const endpoint = providers.find((p) => trimmedModel.startsWith(`${p.id}/`));
+  const endpointCap = endpoint?.capabilities.contextLength;
+  if (typeof endpointCap === 'number' && endpointCap > 0) return withinRuntimeWindow(endpointCap);
   if (trimmedModel && trimmedModel !== 'hermes-default') {
     const matched = Object.values(routing.routes ?? {}).find(
       (target) => target.model === trimmedModel,

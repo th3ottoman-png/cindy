@@ -6043,7 +6043,7 @@ interface ElectronAPI {
       }>;
       setDefaultRoute: (input: {
         model: string;
-        provider: string;
+        provider?: string;
         baseUrl?: string;
       }) => Promise<{ route: { model?: string; provider?: string; baseUrl?: string } }>;
       listModels: () => Promise<{

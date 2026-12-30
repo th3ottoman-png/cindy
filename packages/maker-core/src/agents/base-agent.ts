@@ -762,6 +762,20 @@ export interface AgentDeps {
   ) => Promise<{ ok: true } | { ok: false; message: string; providerId?: string }>;
 
   /**
+   * Hermes-only: the env that `keyEnv` names in providers.yaml resolve against. The host
+   * merges the Hermes home's `.env` in, so a chat turn uses the same keys the model
+   * picker listed the models with. Defaults to `process.env`.
+   */
+  resolveHermesRouteEnv?: () => Record<string, string | undefined>;
+
+  /**
+   * Hermes-only: the conversation so far, as in-band text for a fresh Hermes session.
+   * Asked when a model, provider, key or permission change makes the old session
+   * impossible to resume. Null when there is no history to carry.
+   */
+  resolveHermesHistoryHandoff?: (sessionId: string) => Promise<string | null>;
+
+  /**
    * Hermes-only (ROADMAP 3.2a): the expert preamble for the first turn of a fresh
    * (non-resumed) Hermes session, keyed by the Cindy session id. Returns null for a
    * session without an expert; throws to refuse the turn (expert broken or on the

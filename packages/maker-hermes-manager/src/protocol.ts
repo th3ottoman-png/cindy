@@ -36,8 +36,9 @@ export const PROTOCOL_VERSION = 1 as const;
  * 0.3.0: add config/setLocalContextWindows (1.12b).
  * 0.3.1: add session/webBudget and the per-session web-search budget in the hook (13.5).
  * 0.3.2: write the owner's shell limit into each session home as `terminal.timeout` (13.10b).
+ * 0.4.0: any route change starts a fresh session (no `/model`), query/freshReason, key_env in the default route.
  */
-export const HERMES_MGR_BUNDLE_VERSION = '0.3.2' as const;
+export const HERMES_MGR_BUNDLE_VERSION = '0.4.0' as const;
 
 export type RpcId = number;
 
@@ -97,6 +98,8 @@ export const METHODS = {
   // Query (one Hermes process per turn; sessionId is the logical session)
   QUERY_START: 'query/start',
   QUERY_SEND: 'query/send',
+  /** Whether the next send must start a fresh Hermes session, and why. */
+  QUERY_FRESH_REASON: 'query/freshReason',
   QUERY_SET_MODEL: 'query/setModel',
   QUERY_SET_PERMISSION_MODE: 'query/setPermissionMode',
   QUERY_SET_CHAT_ONLY: 'query/setChatOnly',
@@ -123,6 +126,9 @@ export const METHODS = {
   CONFIG_SET_LOCAL_CONTEXT_WINDOWS: 'config/setLocalContextWindows',
   CONFIG_SET_PLUGIN_ENABLED: 'config/setPluginEnabled',
 } as const;
+
+/** Why a turn cannot resume its Hermes session. */
+export type HermesFreshReason = 'permission-mode-changed' | 'model-changed';
 
 export type MethodName = (typeof METHODS)[keyof typeof METHODS];
 

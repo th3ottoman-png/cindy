@@ -36,6 +36,8 @@ type FakeHelloMode = 'ok' | 'version-error' | 'version-mismatch';
 type FakeTurnMode = 'happy' | 'abort' | 'abort-result' | 'manual' | 'init-first';
 
 interface FakeDaemonOptions {
+  /** Answer of `query/freshReason`: why the next turn cannot resume. */
+  freshReason?: string;
   hello?: FakeHelloMode;
   turn?: FakeTurnMode;
   /** When set, `query/start` reports this Hermes-native id (resumable). */
@@ -130,6 +132,9 @@ async function startFakeDaemon(
             return;
           }
           respond(message.id!, { protocolVersion: 1, managerVersion: 'fake-hermes-mgr' });
+          return;
+        case 'query/freshReason':
+          respond(message.id!, options.freshReason ? { reason: options.freshReason } : {});
           return;
         case 'query/start':
           startParams.push({ ...(message.params ?? {}) });
@@ -1573,5 +1578,35 @@ describe('HermesAgent', () => {
       rmSync(fakeHome, { recursive: true, force: true });
       rmSync(fakeRepo, { recursive: true, force: true });
     }
+  });
+
+  it('sends the conversation along only when Hermes has to start a fresh session', async () => {
+    const asked: string[] = [];
+    const deps: Partial<AgentDeps> = {
+      resolveHermesHistoryHandoff: async (id) => {
+        asked.push(id);
+        return 'HISTORY';
+      },
+    };
+    const resumable = await startDaemon({ turn: 'manual' });
+    const first = await start(buildAgent({ deps }));
+    await first.send({ type: 'user', content: 'hello' });
+    expect(resumable.sendTexts).toEqual(['hello']);
+    expect(asked).toEqual([]);
+    await first.close();
+  });
+
+  it('carries the conversation into the fresh session after a model change', async () => {
+    const daemon = await startDaemon({ turn: 'manual', freshReason: 'model-changed' });
+    const handle = await start(buildAgent({
+      deps: { resolveHermesHistoryHandoff: async (id) => `HISTORY of ${id}` },
+    }));
+    const pump = createEventPump(handle);
+    await handle.send({ type: 'user', content: 'go on' });
+    expect(daemon.sendTexts).toEqual(['HISTORY of business-1\n\ngo on']);
+    daemon.emit({ type: 'hermes-mgr', subtype: 'resume-reset', reason: 'model-changed' });
+    const notice = await pump.until((event) => event.type === 'text');
+    expect(JSON.stringify(notice)).toContain('with a summary of the conversation so far');
+    await handle.close();
   });
 });

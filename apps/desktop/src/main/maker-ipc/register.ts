@@ -723,6 +723,7 @@ import {
   ensureHermesManagerDaemon,
   getHermesHomeStatus,
   getHermesModelCatalog,
+  hermesRouteEnv,
   resolveHermesHome,
   setHermesMcpServer,
   removeHermesMcpServer,
@@ -730,7 +731,6 @@ import {
 } from '../maker-host/hermes-manager-client.js';
 import {
   METHODS as HERMES_MGR_METHODS,
-  parseHermesDotEnv,
   readHermesDefaultRoute,
 } from '@cindy/maker-hermes-manager';
 import {
@@ -1241,6 +1241,7 @@ import {
 } from '../maker-host/pi-native-compat-overrides-store.js';
 import { readCodexThreadStorageReadOnly } from '../maker-host/codex-thread-storage.js';
 import { hydrateQueuedAgentReferences } from './agentInputReferences.js';
+import { resolveHermesDefaultRouteWrite } from './hermesDefaultRoute.js';
 import { agentHandoffPending } from './agentHandoffPendingSingleton.js';
 import {
   getSessionLastLiveUsage,
@@ -13717,15 +13718,19 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
     const model = typeof p.model === 'string' ? p.model.trim() : '';
     const provider = typeof p.provider === 'string' ? p.provider.trim() : '';
     const baseUrl = typeof p.baseUrl === 'string' ? p.baseUrl.trim() : '';
-    if (!model || !provider) {
-      throwIpcError('INVALID_PARAMS', 'model and provider are required');
+    if (!model) {
+      throwIpcError('INVALID_PARAMS', 'model is required');
     }
+    const write = resolveHermesDefaultRouteWrite(
+      { model, ...(provider ? { provider } : {}), ...(baseUrl ? { baseUrl } : {}) },
+      await readHermesDefaultRoute(resolveHermesHome()),
+      (id) => resolveModelRoute(id, { env: hermesRouteEnv() }),
+    );
+    if (!write) throwIpcError('INVALID_PARAMS', 'provider is required');
     return withHermesManagerDaemon((client) =>
-      client.request<{ route: unknown }>(
-        HERMES_MGR_METHODS.CONFIG_SET_DEFAULT_ROUTE,
-        { model, provider, ...(baseUrl ? { baseUrl } : {}) },
-        { timeoutMs: 10_000 },
-      ),
+      client.request<{ route: unknown }>(HERMES_MGR_METHODS.CONFIG_SET_DEFAULT_ROUTE, write, {
+        timeoutMs: 10_000,
+      }),
     );
   });
   ipcMain.handle(MAKER_INVOKE.HERMES_CONFIG_GET_FALLBACK_MODEL, async (event) => {
@@ -23063,16 +23068,8 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
           let runtimeChanged = false;
           try {
             if (sess?.setModel) {
-              const route = resolveModelRoute(nextModel);
-              if (route) {
-                await (sess.setModel as (m: string, opt?: unknown) => Promise<void>)(route.model, {
-                  provider: route.provider,
-                  baseUrl: route.baseUrl,
-                  apiKey: route.apiKey,
-                });
-              } else {
-                await sess.setModel(nextModel);
-              }
+              // The full picked id: the agent alone resolves endpoint and key from it.
+              await sess.setModel(nextModel);
               runtimeChanged = true;
             }
             await routeSnapshot.client.drizzle
@@ -26022,23 +26019,10 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
 
   // ── Providers (ROADMAP 2.1b/2.2b IPC): read-only list + on-demand probe of ~/.cindy-harness/providers.yaml ──
   // ── Providers (ROADMAP 2.1b/2.2b IPC): read-only list + on-demand probe of ~/.cindy-harness/providers.yaml ──
-  // A `keyEnv` name is resolved against this env. Cindy's main never loads the Hermes
-  // home `.env`, so an endpoint whose key the owner stored for Hermes (e.g. TOKENHUB_API_KEY)
-  // would probe as HTTP 401 and vanish from the picker. Merge that file over process.env,
-  // re-read per probe so a new key needs no restart. Hermes's home never enters Cindy's
-  // own config, and the key still only goes to the endpoint's own host.
-  const harnessDiscoveryEnv = (): Record<string, string | undefined> => {
-    try {
-      const body = readFileSync(path.join(resolveHermesHome(), '.env'), 'utf8');
-      return { ...process.env, ...parseHermesDotEnv(body) };
-    } catch {
-      return process.env;
-    }
-  };
   registerProvidersHandlers(createElectronIpcHandlerRegistry(), {
     file: path.join(os.homedir(), '.cindy-harness', 'providers.yaml'),
     assertTrusted: (event) => assertTrustedAppRendererEvent(event as Parameters<typeof assertTrustedAppRendererEvent>[0]),
-    discoveryEnv: harnessDiscoveryEnv,
+    discoveryEnv: hermesRouteEnv,
   });
 
   // ── Helper agent model allowlist (ROADMAP 13.8): managed `workers:` block only ──
@@ -26065,7 +26049,7 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
     providersFile: path.join(os.homedir(), '.cindy-harness', 'providers.yaml'),
     routingFile: path.join(os.homedir(), '.cindy-harness', 'routing.yaml'),
     assertTrusted: (event) => assertTrustedAppRendererEvent(event as Parameters<typeof assertTrustedAppRendererEvent>[0]),
-    env: harnessDiscoveryEnv,
+    env: hermesRouteEnv,
   });
 
   // ── Notes vault (ROADMAP 5.1): read/write ~/.cindy-harness/vault.json ──
@@ -26300,7 +26284,7 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
     listMessages: (sessionId) => listMessagesForAgentHandoff(sessionId, null),
     // Same env as provider discovery: a key the owner stored for Hermes (TOKENHUB_API_KEY)
     // lives in the Hermes home .env, which Cindy's main never loads into process.env.
-    env: harnessDiscoveryEnv,
+    env: hermesRouteEnv,
     log,
   });
   registerRecapHandlers(createElectronIpcHandlerRegistry(), {
@@ -26336,7 +26320,7 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
       persistSessionTitleIfStillDraft(sessionId, title, expectedTitle),
     // Same env as provider discovery: a key stored in the Hermes home .env is not in
     // Cindy main's process.env.
-    env: harnessDiscoveryEnv,
+    env: hermesRouteEnv,
     log,
   });
   registerRetitleHandlers(createElectronIpcHandlerRegistry(), {
@@ -26352,7 +26336,7 @@ export function registerMakerIpc(maker: Maker, options: RegisterMakerIpcOptions)
   // Inert until `tool-label` is routed. One routed call per finished top-level work group,
   // cached per session in ~/.cindy-harness/tool-labels/ so reopening history never re-bills.
   registerToolLabelHandlers(createElectronIpcHandlerRegistry(), {
-    host: new ToolLabelHost({ env: harnessDiscoveryEnv, log }),
+    host: new ToolLabelHost({ env: hermesRouteEnv, log }),
     assertTrusted: (event) => assertTrustedAppRendererEvent(event as Parameters<typeof assertTrustedAppRendererEvent>[0]),
   });
   // ── Web-search budget (ROADMAP 13.5) ───────────────────────────────────

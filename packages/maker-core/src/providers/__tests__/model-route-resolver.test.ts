@@ -99,4 +99,37 @@ rules:
       fs.rmSync(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('runs a picked `<endpoint>/<model>` id on that endpoint, with the key the caller supplies', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cindy-route-key-'));
+    try {
+      const entry = (id: string) => `  - id: ${id}
+    kind: openai-compatible
+    baseUrl: https://${id}.example/v1
+    keyEnv: ${id.toUpperCase()}_KEY
+    capabilities: { tools: true }
+`;
+      // `qwen` is an endpoint here and also a vendor prefix on OpenRouter.
+      fs.writeFileSync(
+        path.join(tmpDir, 'providers.yaml'),
+        `providers:\n${entry('openrouter')}${entry('qwen')}`,
+      );
+      const env = { OPENROUTER_KEY: 'sk-or', QWEN_KEY: 'sk-qwen' };
+      expect(resolveModelRoute('openrouter/qwen/qwen3.7-max', { harnessDir: tmpDir, env })).toEqual({
+        model: 'qwen/qwen3.7-max',
+        provider: 'custom',
+        baseUrl: 'https://openrouter.example/v1',
+        apiKey: 'sk-or',
+        keyEnv: 'OPENROUTER_KEY',
+        providerId: 'openrouter',
+      });
+      expect(resolveModelRoute('qwen/qwen3.7-max', { harnessDir: tmpDir, env })).toMatchObject({
+        model: 'qwen3.7-max',
+        apiKey: 'sk-qwen',
+        providerId: 'qwen',
+      });
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
 });

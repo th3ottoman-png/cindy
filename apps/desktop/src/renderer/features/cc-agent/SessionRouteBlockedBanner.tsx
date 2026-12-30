@@ -43,7 +43,10 @@ export function assessSessionRouteHealth(params: {
   const trimmedModel = sessionModel?.trim();
   if (trimmedModel && trimmedModel !== 'hermes-default') {
     const matchedEntry = Object.entries(routing.routes).find(
-      ([routeName, target]) => routeName === trimmedModel || target.model === trimmedModel,
+      ([routeName, target]) =>
+        routeName === trimmedModel ||
+        target.model === trimmedModel ||
+        `${target.provider}/${target.model}` === trimmedModel,
     );
     if (!matchedEntry) {
       return null;
