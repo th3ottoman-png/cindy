@@ -139,7 +139,7 @@ export function structureBrainDumpPrompt(rawText: string): StructuredPromptResul
     goal = expandedThoughts[0];
   }
   // Strip conversational filler prefixes like "hey so basically i want to" or "please"
-  goal = goal.replace(/^(?:(?:hey|so|basically|well|ok|um|uh|please)[,!\s]+|look[,!]\s+)+/i, '');
+  goal = goal.replace(/^(?:(?:hey|so|basically|well|ok|um|uh|please)[,!\s]+|look(?:[,!]\s+|\s+(?=(?:i|we|so)\b)))+/i, '');
   if (/^i want to\s+/i.test(goal)) {
     goal = goal.replace(/^i want to\s+/i, '');
   }
