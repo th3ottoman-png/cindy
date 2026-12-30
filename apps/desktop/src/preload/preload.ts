@@ -6887,6 +6887,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
         ipcRenderer.invoke('maker:providers:list'),
       discover: (): Promise<import('@cindy/maker-core/providers-discovery').EndpointProbe[]> =>
         ipcRenderer.invoke('maker:providers:discover'),
+      upsert: (
+        entry: {
+          id: string;
+          kind: import('@cindy/model-providers').ProviderFileKind;
+          baseUrl: string;
+          keyEnv?: string;
+          capabilities?: { tools?: boolean; vision?: boolean; contextLength?: number };
+        },
+      ): Promise<import('@cindy/maker-core/providers-file').ProviderFileResult> =>
+        ipcRenderer.invoke('maker:providers:upsert', entry),
+      remove: (id: string): Promise<import('@cindy/maker-core/providers-file').ProviderFileResult> =>
+        ipcRenderer.invoke('maker:providers:remove', id),
+      openRouterCatalog: (): Promise<import('@cindy/maker-core/openrouter-catalog').OpenRouterCatalogResult> =>
+        ipcRenderer.invoke('maker:providers:openrouter-catalog'),
       getRouting: (): Promise<import('@cindy/maker-core/routing-file').RoutingParseResult> =>
         ipcRenderer.invoke('maker:routing:get'),
       requestRoutedTaskText: (

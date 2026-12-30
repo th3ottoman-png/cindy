@@ -275,6 +275,12 @@ export const MAKER_INVOKE = {
   PROVIDERS_LIST: 'maker:providers:list',
   /** ROADMAP 2.2b: probe each providers.yaml endpoint for online/offline and models. */
   PROVIDERS_DISCOVER: 'maker:providers:discover',
+  /** Add or update a provider entry in ~/.cindy-harness/providers.yaml. */
+  PROVIDERS_UPSERT: 'maker:providers:upsert',
+  /** Remove a provider entry by id from ~/.cindy-harness/providers.yaml. */
+  PROVIDERS_REMOVE: 'maker:providers:remove',
+  /** Fetch live public OpenRouter models & pricing on demand. */
+  PROVIDERS_OPENROUTER_CATALOG: 'maker:providers:openrouter-catalog',
   /** ROADMAP 2.3a / 2.4b / 2.5b: routing.yaml routes, rules, and file issues (read-only). */
   ROUTING_GET: 'maker:routing:get',
   /** ROADMAP 2.5b: run an auxiliary task (e.g. summary) on its routed endpoint; never auto-substitutes. */

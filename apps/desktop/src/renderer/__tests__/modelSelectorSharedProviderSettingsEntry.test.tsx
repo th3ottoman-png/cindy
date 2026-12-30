@@ -167,6 +167,17 @@ describe('模型面板底部「配置模型」', () => {
     expect(onNavigateToProviders).toHaveBeenCalledWith({ shareId: 'abc' });
   });
 
+  it('Hermes 会话点击「配置模型」时带上 hermes: true', () => {
+    const { onNavigateToProviders } = renderPanel(
+      {},
+      { vendorKey: 'hermes', modelId: 'hermes-default', currentProviderId: undefined },
+    );
+    expect(screen.getAllByRole('button', { name: /Browse OpenRouter models/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: ENTRY }));
+    expect(onNavigateToProviders).toHaveBeenCalledOnce();
+    expect(onNavigateToProviders).toHaveBeenCalledWith({ hermes: true });
+  });
+
   it('Agent 已在分享上：打开时停在分享的目录，同样带上这条分享', () => {
     const { onNavigateToProviders } = renderPanel(
       { selectedDeviceId: 'share:abc' },

@@ -8954,7 +8954,11 @@ export function ChatInput({
   };
 
   const handleNavigateToProviders = useCallback((target?: ProvidersNavigationTarget) => {
-    navigate(providersSettingsPath(target));
+    if (target?.hermes) {
+      navigate('/settings?tab=general&section=settings-hermes');
+      return;
+    }
+    navigate(providersSettingsPath(target?.shareId ? { shareId: target.shareId } : undefined));
   }, [navigate]);
 
   const handleReconnectSource = useCallback(() => {

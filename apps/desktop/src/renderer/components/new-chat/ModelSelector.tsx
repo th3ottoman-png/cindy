@@ -91,6 +91,7 @@ import {
   useHermesModelCatalog,
   type HermesModelGroup,
 } from '@/hooks/useHermesModelCatalog';
+import { OpenRouterModelsDialog } from '@/components/settings/OpenRouterModelsDialog';
 import { useApiKey } from '@/hooks/useApiKey';
 import { useConnectedSource } from '@/hooks/useConnectedSource';
 import { useGatewayModelPricing, useReferenceModelPricing } from '@/hooks/useModelPricing';
@@ -673,7 +674,9 @@ export type UnifiedSelectionAgentDevice = { deviceId: string; name: string } | n
 /** 「配置模型」打开设置 → 模型供应商时直接选中的一项;不传 = 只打开供应商页。 */
 export interface ProvidersNavigationTarget {
   /** 分享来的供应商:选中「分享给我的供应商」里的这一条(provider-sharing.md §5.2)。 */
-  shareId: string;
+  shareId?: string;
+  /** Hermes 会话打开 Hermes Harness 供应商与默认模型配置。 */
+  hermes?: boolean;
 }
 
 /** 已建任务里选中了另一台电脑(或本机)目录里的一行:连 Agent 的运行位置一起换。 */
@@ -1323,7 +1326,13 @@ function ModelSelectorContentView({
     remoteAgent && !homeDeviceId ? providerShareIdOfAgentDeviceId(deviceId) : null;
   const showProvidersEntry = !!onNavigateToProviders && (!deviceId || browsingShareId !== null);
   const navigateToProviders = () =>
-    onNavigateToProviders?.(browsingShareId ? { shareId: browsingShareId } : undefined);
+    onNavigateToProviders?.(
+      browsingShareId
+        ? { shareId: browsingShareId }
+        : agentKind === 'hermes'
+          ? { hermes: true }
+          : undefined,
+    );
   // 列表样式试用开关(本机偏好):footer 的切换按钮 + 面板行样式共用。
   const constrainedListMaxHeight = modelListMaxHeightForRows(maxVisibleModelRows);
   const [paneElement, setPaneElement] = useState<HTMLDivElement | null>(null);
@@ -1358,6 +1367,7 @@ function ModelSelectorContentView({
   const isForeignHermesModel = isForeignHermesModelId(modelId);
   const effectiveHermesModel = isForeignHermesModel ? undefined : modelId;
   const [hermesDefaultSetting, setHermesDefaultSetting] = useState(false);
+  const [openRouterOpen, setOpenRouterOpen] = useState(false);
   const handleSetHermesHomeDefault = async () => {
     if (hermesDefaultSetting) return;
     const model =
@@ -4130,6 +4140,23 @@ function ModelSelectorContentView({
               </span>
             </button>
           </div>
+          <div className="flex items-center justify-between gap-2">
+            <button
+              type="button"
+              disabled={interactionDisabled}
+              onClick={() => setOpenRouterOpen(true)}
+              className={cn(
+                COMPOSER_MENU_ROW,
+                'flex min-w-0 items-center gap-1.5 px-3 py-2',
+                'hover:bg-sidebar-item-hover focus-visible:bg-sidebar-item-hover',
+                'disabled:cursor-not-allowed disabled:opacity-50',
+              )}
+            >
+              <span className="truncate text-13 font-normal text-[var(--text-tertiary)]">
+                Browse OpenRouter models (live pricing)
+              </span>
+            </button>
+          </div>
         </>
       )}
 
@@ -4189,6 +4216,12 @@ function ModelSelectorContentView({
           {configPanel}
         </ModelOptionsFloatingPanel>
       )}
+      {openRouterOpen && typeof document !== 'undefined'
+        ? createPortal(
+            <OpenRouterModelsDialog open={openRouterOpen} onClose={() => setOpenRouterOpen(false)} />,
+            document.body,
+          )
+        : null}
     </div>
   );
 

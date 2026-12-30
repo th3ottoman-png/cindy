@@ -10,6 +10,24 @@ was weaker, the weaker label is used and the roadmap row reflects it.
 
 ---
 
+## 2026-12-30 (bq) - Provider settings no longer rewrite `providers.yaml`: `live-proven`
+
+- **Defect:** adding, editing or removing a provider in Settings rebuilt the whole file from the valid entries, so comments,
+  unknown fields and any entry with a typo were deleted without a word.
+- **Changed:** `providers-yaml-edit.ts` (new) edits only the lines of the chosen entry. `providers-file.ts` parses the result again
+  and writes only if nothing else changed; an inline `providers: [...]` is refused with "by hand". It also keeps the file mode and
+  follows a symlink. A save now returns only its own issues, so an unrelated typo no longer shows as a failed save.
+  `ModelSelector.tsx`: the second "Browse OpenRouter models" link is gone.
+- **Verified:** 7 new tests, red before the fix; desktop typecheck; hygiene. Live through the real Settings form on a file with a
+  comment and a mistyped entry: add wrote only the new entry, remove gave back identical bytes. The owner's file was restored
+  (backup `providers.yaml.bak-2026-12-30-provider-save`).
+- **Installed:** packaged build of 21:12 in `/Applications/Cindy.app`; add and remove of a test provider there gave back identical bytes.
+  Previous app: `~/.cindy-harness/backups/Cindy-app-before-2026-12-30-providers/`.
+- **Committed with it:** the November providers editor (add, edit, remove in Settings), the default-model picker by provider, and
+  the on-demand OpenRouter browser. It calls `https://openrouter.ai/api/v1/models` only when the owner opens or refreshes it.
+
+---
+
 ## 2026-12-30 (bp) - Owner's November working-tree changes, first two groups committed: `unit-tested`
 
 - **Changed, commit 1 (safety and crash paths):** backups skip nested secret files and refuse unsafe archive entries; IPC sender

@@ -6032,6 +6032,15 @@ interface ElectronAPI {
     providers: {
       list: () => Promise<import('@cindy/maker-core/providers-file').ProviderFileResult>;
       discover: () => Promise<import('@cindy/maker-core/providers-discovery').EndpointProbe[]>;
+      upsert: (entry: {
+        id: string;
+        kind: import('@cindy/model-providers').ProviderFileKind;
+        baseUrl: string;
+        keyEnv?: string;
+        capabilities?: { tools?: boolean; vision?: boolean; contextLength?: number };
+      }) => Promise<import('@cindy/maker-core/providers-file').ProviderFileResult>;
+      remove: (id: string) => Promise<import('@cindy/maker-core/providers-file').ProviderFileResult>;
+      openRouterCatalog: () => Promise<import('@cindy/maker-core/openrouter-catalog').OpenRouterCatalogResult>;
       getRouting: () => Promise<import('@cindy/maker-core/routing-file').RoutingParseResult>;
       requestRoutedTaskText: (
         args: import('@cindy/maker-core/routed-auxiliary').RoutedTaskTextRequest,
