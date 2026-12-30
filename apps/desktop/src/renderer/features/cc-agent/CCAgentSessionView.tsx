@@ -219,6 +219,7 @@ import { useProviderShareAgentDevices } from '@/features/provider-share/useProvi
 import { offerSessionRebalance, useSessionRebalancePrefetch } from '@/features/provider-group/sessionRebalancePrompt';
 import {
   canExposeWritableDirsChange,
+  canSameTurnSteer,
   resolveManualCompactChannel,
   useAgentCapabilities,
 } from '@/hooks/useAgentCapabilities';
@@ -2164,6 +2165,7 @@ function CCAgentSessionContent({
     () => resolveManualCompactChannel(realAgentKind, realSessionCaps),
     [realAgentKind, realSessionCaps],
   );
+  const sameTurnSteerSupported = canSameTurnSteer(realAgentKind, realSessionCaps);
   // 最新 channel 的可变镜像:useCallback 闭包在创建后固定捕获 compactChannel,确认框
   // await 期间同会话切换 agent(跨窗口/远程,sessionId 不变)会产生新 render 但旧 async
   // 闭包还在跑——从闭包读到的还是旧 channel(greptile review)。ref 每次 render 同步,
@@ -3996,7 +3998,10 @@ function CCAgentSessionContent({
       if (readOnly) return false;
       if (cindyMakeInputLocked) return false;
       invalidateHistoryRecoveryNavigation();
-      const deliveryMode = opts?.deliveryMode ?? 'queue';
+      const deliveryMode: MessageDeliveryMode =
+        opts?.deliveryMode === 'steer' && !sameTurnSteerSupported
+          ? 'queue'
+          : (opts?.deliveryMode ?? 'queue');
       const sendOwner = getDataOwnerGeneration();
       const originalMessage = message;
       const navigationRequestVersion =
@@ -4337,6 +4342,7 @@ function CCAgentSessionContent({
       patchLocalSession,
       sendMessage,
       steerMessage,
+      sameTurnSteerSupported,
       requestFollowLatest,
       navigate,
       session,
@@ -6224,7 +6230,7 @@ function CCAgentSessionContent({
                   onQueueEditBegin={beginQueueComposerEdit}
                   onQueueEditSubmit={submitQueueComposerEdit}
                   onQueueEditCancel={cancelQueueComposerEdit}
-                  onQueueSteer={steerQueuedMessage}
+                  onQueueSteer={sameTurnSteerSupported ? steerQueuedMessage : undefined}
                   onQueueReorder={moveQueueItem}
                   onQueueInteractionLock={setQueueInteractionLock}
                   onQueueEditLock={setQueueEditLock}

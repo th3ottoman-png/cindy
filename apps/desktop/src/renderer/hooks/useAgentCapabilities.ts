@@ -110,6 +110,8 @@ export interface AgentCapabilities {
   fork?: CapabilityStatus;
   /** Session rewind — UserMessage 下方 Rewind icon 据此显示 / 隐藏。 */
   rewind?: CapabilityStatus;
+  /** Same-turn steer — queued message Steer action and Cmd/Ctrl+Enter steer shortcut gate. */
+  sameTurnSteer?: CapabilityStatus;
   /**
    * 同会话跨引擎切换(Claude Code ↔ Codex)。host 级能力,两个 agent 的 capabilities
    * 都带回同一个值;device-link 老被控端无此字段 → undefined = 不支持,控制端隐藏
@@ -187,6 +189,21 @@ export function resolveManualCompactChannel(
   if (agentKind === 'claude-code') return 'claude-input';
   if (capabilities?.manualCompact?.supported) return 'compact-session';
   return null;
+}
+
+/**
+ * Whether the active agent supports injecting a message into an in-flight turn.
+ * Hermes spawns one `hermes chat` child per turn and declares `sameTurnSteer: { supported: false }`.
+ * Older remote hosts that omit `sameTurnSteer` keep the legacy default (true for non-Hermes).
+ */
+export function canSameTurnSteer(
+  agentKind: AgentKind | null | undefined,
+  capabilities: Pick<AgentCapabilities, 'sameTurnSteer'> | null | undefined,
+): boolean {
+  if (capabilities?.sameTurnSteer !== undefined) {
+    return capabilities.sameTurnSteer.supported === true;
+  }
+  return agentKind !== 'hermes';
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -309,7 +326,8 @@ function parseAgentCapabilities(value: unknown): AgentCapabilities {
     !isOptionalBoolean(value.supportsDeferredOrcaUiAssignment) ||
     !isOptionalBoolean(value.supportsOrcaWorkerAgentDevice) ||
     !isOptionalCapabilityStatus(value.writableDirs) ||
-    !isOptionalCapabilityStatus(value.manualCompact)
+    !isOptionalCapabilityStatus(value.manualCompact) ||
+    !isOptionalCapabilityStatus(value.sameTurnSteer)
   ) {
     throw new Error('Invalid agent capabilities response');
   }

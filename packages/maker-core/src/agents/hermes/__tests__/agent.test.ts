@@ -1580,6 +1580,35 @@ describe('HermesAgent', () => {
     }
   });
 
+  it('reports isTurnRunning() while a turn is active until turn-complete or close', async () => {
+    const daemon = await startDaemon({ turn: 'manual' });
+    const handle = await start(buildAgent());
+    const pump = createEventPump(handle);
+    try {
+      expect(handle.isTurnRunning?.()).toBe(false);
+
+      await handle.send({ type: 'user', content: 'long running task' });
+      expect(handle.isTurnRunning?.()).toBe(true);
+
+      daemon.emit({
+        type: 'result',
+        session_id: 'hs-1',
+        exit_code: 0,
+        text: 'done',
+      });
+      await pump.until((event) => event.type === 'done');
+      expect(handle.isTurnRunning?.()).toBe(false);
+
+      // Starts true on a second turn and clears on close()
+      await handle.send({ type: 'user', content: 'second turn' });
+      expect(handle.isTurnRunning?.()).toBe(true);
+      await handle.close();
+      expect(handle.isTurnRunning?.()).toBe(false);
+    } finally {
+      await handle.close();
+    }
+  });
+
   it('sends the conversation along only when Hermes has to start a fresh session', async () => {
     const asked: string[] = [];
     const deps: Partial<AgentDeps> = {

@@ -331,4 +331,28 @@ describe('SessionHandoffHost.buildCleanSlateHandoff (ROADMAP 11.5)', () => {
       expect(res.prompt).not.toContain('"files"');
     }
   });
+
+  it('carries research context and tells the fresh session to wait when nothing is pending', async () => {
+    const host = makeHost({
+      gatherGitState: async () => ({ gitDiff: '', modifiedFiles: [] }),
+      messages: [
+        {
+          role: 'user',
+          content: 'I want to build a web app for Turkish consumer complaints. Research official numbers and competitors first.',
+        },
+        {
+          role: 'assistant',
+          content: 'Verdict: e-commerce after-sales disputes show the clearest gap.',
+        },
+      ],
+    });
+    const res = await host.buildCleanSlateHandoff('sess-clean');
+    expect(res.ok).toBe(true);
+    expect(res.prompt).toContain('## Session context');
+    expect(res.prompt).toContain('Research official numbers and competitors first.');
+    expect(res.prompt).toContain('Verdict: e-commerce after-sales disputes show the clearest gap.');
+    expect(res.prompt).not.toContain('Proceed with next planned tasks according to roadmap.');
+    expect(res.prompt).toContain('No pending next steps were recorded.');
+    expect(res.prompt).not.toContain('Continue the task directly');
+  });
 });

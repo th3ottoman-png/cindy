@@ -331,4 +331,27 @@ describe('clean-slate payload round-trip (ROADMAP 11.5 follow-up)', () => {
     const later = [{ role: 'assistant', content: 'Done. Run the gates next.' }];
     expect(filterCompletedPendingSteps(['Run the gates'], later)).toEqual(['Run the gates']);
   });
+
+  it('tells the fresh session to wait instead of acting when no next steps were recorded', () => {
+    const { prompt } = assembleSessionHandoff({
+      workingDir: '/work',
+      generatedAt: FIXED_TIME,
+      conversationSummary: 'Initial request:\nResearch market gap.\n\nLatest assistant response:\nVerdict: gap confirmed.',
+    });
+    expect(prompt).toContain('No pending next steps were recorded.');
+    expect(prompt).toContain('Do not start building, editing files, or');
+    expect(prompt).not.toContain('Continue the task directly');
+    expect(prompt).toContain('## Session context');
+    expect(prompt).toContain('Verdict: gap confirmed.');
+  });
+
+  it('redacts secrets in conversationSummary', () => {
+    const { prompt } = assembleSessionHandoff({
+      workingDir: '/work',
+      generatedAt: FIXED_TIME,
+      conversationSummary: 'Latest assistant response:\napi_key="sk-abcdefghijklmnopqrstuvwx"',
+    });
+    expect(prompt).not.toContain('sk-abcdefghijklmnopqrstuvwx');
+    expect(prompt).toContain('[redacted]');
+  });
 });

@@ -119,6 +119,43 @@ describe('readTurnContextUsage', () => {
     });
   });
 
+  it('does not borrow custom_providers[0] context_length for an unrelated named API provider', () => {
+    fs.mkdirSync(path.join(home, 'logs'));
+    fs.writeFileSync(path.join(home, 'logs', 'agent.log'), `${call(SID, 1, 17778, 'mimo-v2.6-pro', 'tokenhub')}\n`);
+    fs.writeFileSync(
+      path.join(home, 'config.yaml'),
+      `custom_providers:
+  - name: lmstudio-local
+    base_url: http://127.0.0.1:1234/v1
+    context_length: 65536
+`,
+    );
+    expect(readTurnContextUsage(home, SID)).toEqual({
+      promptTokens: 17778,
+      model: 'mimo-v2.6-pro',
+      provider: 'tokenhub',
+    });
+  });
+
+  it('reads models_dev_cache.json from the base Hermes home when running in a session home', () => {
+    const sessionHome = path.join(home, 'session-homes', 's1');
+    fs.mkdirSync(path.join(sessionHome, 'logs'), { recursive: true });
+    fs.writeFileSync(
+      path.join(sessionHome, 'logs', 'agent.log'),
+      `${call(SID, 1, 14460, 'baidu/ernie-5.5-flash-preview:free', 'openrouter')}\n`,
+    );
+    fs.writeFileSync(
+      path.join(home, 'models_dev_cache.json'),
+      JSON.stringify({ openrouter: { models: { 'baidu/ernie-5.5-flash-preview:free': { limit: { context: 1_024_000 } } } } }),
+    );
+    expect(readTurnContextUsage(sessionHome, SID)).toEqual({
+      promptTokens: 14460,
+      model: 'baidu/ernie-5.5-flash-preview:free',
+      provider: 'openrouter',
+      contextWindow: 1_024_000,
+    });
+  });
+
   it('matches custom provider by specific provider name in custom_providers', () => {
     fs.mkdirSync(path.join(home, 'logs'));
     fs.writeFileSync(path.join(home, 'logs', 'agent.log'), `${call(SID, 1, 4200, 'llama-3', 'ollama-local')}\n`);
@@ -144,6 +181,85 @@ describe('readTurnContextUsage', () => {
   it('returns null when the log is missing, without throwing', () => {
     expect(readTurnContextUsage(home, SID)).toBeNull();
     expect(readTurnContextUsage(path.join(home, 'missing'), SID)).toBeNull();
+  });
+
+  it('resolves OpenRouter context window when Hermes logs provider=custom and model omits :free', () => {
+    const sessionHome = path.join(home, 'session-homes', 's-or');
+    fs.mkdirSync(path.join(sessionHome, 'logs'), { recursive: true });
+    fs.writeFileSync(
+      path.join(sessionHome, 'logs', 'agent.log'),
+      `${call(SID, 1, 14765, 'baidu/ernie-5.5-flash-preview', 'custom')}\n`,
+    );
+    fs.writeFileSync(
+      path.join(home, 'config.yaml'),
+      `custom_providers:
+  - name: lmstudio-local
+    base_url: http://127.0.0.1:1234/v1
+    context_length: 65536
+`,
+    );
+    fs.writeFileSync(
+      path.join(home, 'models_dev_cache.json'),
+      JSON.stringify({
+        openrouter: {
+          api: 'https://openrouter.ai/api/v1',
+          models: {
+            'baidu/ernie-5.5-flash-preview:free': { limit: { context: 1_024_000 } },
+          },
+        },
+      }),
+    );
+    expect(
+      readTurnContextUsage(sessionHome, SID, { baseUrl: 'https://openrouter.ai/api/v1' }),
+    ).toEqual({
+      promptTokens: 14765,
+      model: 'baidu/ernie-5.5-flash-preview',
+      provider: 'custom',
+      contextWindow: 1_024_000,
+    });
+  });
+
+  it('never borrows lmstudio-local 65536 for an unknown model on another custom endpoint', () => {
+    fs.mkdirSync(path.join(home, 'logs'));
+    fs.writeFileSync(
+      path.join(home, 'logs', 'agent.log'),
+      `${call(SID, 1, 14765, 'acme/brand-new-model', 'custom')}\n`,
+    );
+    fs.writeFileSync(
+      path.join(home, 'config.yaml'),
+      `custom_providers:
+  - name: lmstudio-local
+    base_url: http://127.0.0.1:1234/v1
+    context_length: 65536
+`,
+    );
+    expect(
+      readTurnContextUsage(home, SID, { baseUrl: 'https://openrouter.ai/api/v1' }),
+    ).toEqual({
+      promptTokens: 14765,
+      model: 'acme/brand-new-model',
+      provider: 'custom',
+    });
+  });
+
+  it('matches warmed context window across :free suffix differences', () => {
+    fs.mkdirSync(path.join(home, 'logs'));
+    fs.writeFileSync(
+      path.join(home, 'logs', 'agent.log'),
+      [
+        '2026-12-13 02:25:42,276 INFO gateway.run: Model context warmed: baidu/ernie-5.5-flash-preview:free -> 256000 tokens (default)',
+        call(SID, 1, 14765, 'baidu/ernie-5.5-flash-preview', 'custom'),
+        '',
+      ].join('\n'),
+    );
+    expect(
+      readTurnContextUsage(home, SID, { baseUrl: 'https://openrouter.ai/api/v1' }),
+    ).toEqual({
+      promptTokens: 14765,
+      model: 'baidu/ernie-5.5-flash-preview',
+      provider: 'custom',
+      contextWindow: 256_000,
+    });
   });
 });
 

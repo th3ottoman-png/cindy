@@ -1247,6 +1247,9 @@ export class HermesAgent extends BaseAgent {
       events() {
         return queue;
       },
+      isTurnRunning(): boolean {
+        return !closedByUser && !connectionLost && activeEpoch !== null;
+      },
       getUsageSnapshot(): UsageSnapshot {
         return usageSnapshot();
       },

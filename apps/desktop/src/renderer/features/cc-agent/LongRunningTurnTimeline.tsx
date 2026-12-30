@@ -19,14 +19,17 @@ import {
 export function LongRunningTurnTimelineView({
   timeline,
   onCancel,
+  onDismiss,
   style,
   className,
 }: {
   timeline: TurnTimeline;
   onCancel: () => void;
+  onDismiss?: () => void;
   style?: React.CSSProperties;
   className?: string;
 }) {
+  const [collapsed, setCollapsed] = useState(false);
   const completed = timeline.spans.filter((span) => span.state === 'completed').length;
   const canCancel = timeline.state === 'running';
 
@@ -50,17 +53,46 @@ export function LongRunningTurnTimelineView({
               {formatElapsed(timeline.elapsedMs)}
             </span>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            compact
-            variant="secondary"
-            disabled={!canCancel}
-            data-testid="long-running-turn-cancel"
-            onClick={onCancel}
-          >
-            Cancel
-          </Button>
+          <div className="flex items-center gap-1.5">
+            {timeline.spans.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                compact
+                variant="secondary"
+                tone="quiet"
+                data-testid="long-running-turn-toggle"
+                onClick={() => setCollapsed((prev) => !prev)}
+              >
+                {collapsed ? 'Show tools' : 'Hide tools'}
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              compact
+              variant="secondary"
+              disabled={!canCancel}
+              data-testid="long-running-turn-cancel"
+              onClick={onCancel}
+            >
+              Cancel
+            </Button>
+            {onDismiss && (
+              <Button
+                type="button"
+                size="sm"
+                compact
+                variant="secondary"
+                tone="quiet"
+                aria-label="Dismiss timeline"
+                data-testid="long-running-turn-dismiss"
+                onClick={onDismiss}
+              >
+                ×
+              </Button>
+            )}
+          </div>
         </div>
         <div
           data-testid="long-running-turn-summary"
@@ -69,10 +101,10 @@ export function LongRunningTurnTimelineView({
           {TURN_TIMELINE_STATE_LABELS[timeline.state]} · {timeline.spans.length}{' '}
           {timeline.spans.length === 1 ? 'tool call' : 'tool calls'} · {completed} done
         </div>
-        {timeline.spans.length > 0 && (
+        {!collapsed && timeline.spans.length > 0 && (
           <ul
             data-testid="long-running-turn-spans"
-            className="mt-1.5 space-y-0.5 border-t border-[var(--border-default)] pt-1.5"
+            className="mt-1.5 max-h-40 space-y-0.5 overflow-y-auto border-t border-[var(--border-default)] pt-1.5 pr-1"
           >
             {timeline.spans.map((span) => (
               <li
@@ -126,6 +158,7 @@ export function LongRunningTurnTimeline({
     frame: INITIAL_TURN_FRAME,
     timeline: null,
   });
+  const [dismissedTurnStartedAt, setDismissedTurnStartedAt] = useState<number | null>(null);
   // Guards against two clicks in the same frame. It resets when a new turn
   // starts, so the next long-running turn can be cancelled again.
   const cancelRequestedRef = useRef(false);
@@ -179,12 +212,19 @@ export function LongRunningTurnTimeline({
     onCancel();
   }, [onCancel]);
 
-  if (!view.timeline || !view.timeline.isLongRunning) return null;
+  if (
+    !view.timeline ||
+    !view.timeline.isLongRunning ||
+    (view.frame.turnStartedAt !== null && dismissedTurnStartedAt === view.frame.turnStartedAt)
+  ) {
+    return null;
+  }
 
   return (
     <LongRunningTurnTimelineView
       timeline={view.timeline}
       onCancel={handleCancel}
+      onDismiss={() => setDismissedTurnStartedAt(view.frame.turnStartedAt)}
       style={style}
       className={className}
     />

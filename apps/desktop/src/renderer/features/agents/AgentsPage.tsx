@@ -43,7 +43,14 @@ export function AgentsPage() {
     void maker.providers.getRouting().then((r) => {
       if (alive && r && typeof r === 'object') setRoutes((r as { routes?: Record<string, { provider?: string; model?: string }> }).routes ?? {});
     }).catch(() => undefined);
-    const offExperts = maker.experts.onChanged((list) => { if (alive) setExperts(list); });
+    const offExperts = maker.experts.onChanged((list) => {
+      if (!alive) return;
+      if (Array.isArray(list)) {
+        setExperts(list);
+      } else {
+        void maker.experts.list().then((fresh) => { if (alive) setExperts(fresh); }).catch(() => undefined);
+      }
+    });
     return () => { alive = false; offExperts(); };
   }, []);
 

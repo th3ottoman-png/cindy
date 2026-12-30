@@ -147,4 +147,19 @@ describe('extractPendingNextActions ignores completion statements (ROADMAP 11.5 
     const pending = extractPendingNextActions(messages);
     expect(pending.join(' ')).toContain('append beta');
   });
+
+  it('returns an empty list instead of fabricating a roadmap task when nothing is pending', () => {
+    const messages: HandoffMessage[] = [
+      { role: 'user', content: 'Research Turkish consumer complaint volumes and competitors.' },
+      { role: 'assistant', content: 'Verdict: e-commerce after-sales disputes show the widest gap.' },
+    ];
+    expect(extractPendingNextActions(messages)).toEqual([]);
+    const handoff = assembleHandoffPrompt({
+      sessionId: 'sess-research',
+      sessionTitle: 'Research session',
+      messages,
+    });
+    expect(handoff.prompt).not.toContain('Proceed with next planned tasks according to roadmap.');
+    expect(handoff.prompt).toContain('wait for the owner');
+  });
 });

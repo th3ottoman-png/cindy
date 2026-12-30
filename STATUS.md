@@ -32,8 +32,9 @@ was weaker, the weaker label is used and the roadmap row reflects it.
   its own `ps`; all 79 doctor tests pass with Cindy open. The full run was not repeated after that test-only fix.
 - **Open:** default and backup share one provider, so a TokenHub outage takes out both. A bare `vitest run` in maker-core also runs
   integration tests outside the gate; six failed (3 Claude context-window, 3 Pi image) and were not investigated.
-  On the committed branch alone, two `chatInputModelSelectorRouting.test.ts` tests fail, with or without this change: they need the
-  owner's uncommitted `ChatInput.tsx`. They pass in the working tree. Fix by committing that work before merging PR 13.
+  Eight source-reading renderer tests are red on `main` (`e4a97e3cd9`) and unchanged here: chatInputModelSelectorRouting (2),
+  orcaWorkflowRoute (2), iconButtonTooltips, modalSurfaceContract, typographyDiscipline, sessionAgentSwitchRemoteRouting.
+  `test:unit:related` does not select them, because they read source files instead of importing them.
 
 ---
 

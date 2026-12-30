@@ -1599,8 +1599,14 @@ export class HermesManager {
     if (evt?.type === 'result' && turnHome) {
       // `result.tokens.input` sums every API call of the session; the context
       // size is the last call's prompt, which Hermes only logs (hermes-context.ts).
-      const hermesSessionId = reportedId || this.registry.get(sessionId)?.hermesSessionId;
-      const usage = hermesSessionId ? readTurnContextUsage(turnHome, hermesSessionId) : null;
+      const rec = this.registry.get(sessionId);
+      const hermesSessionId = reportedId || rec?.hermesSessionId;
+      const usage = hermesSessionId
+        ? readTurnContextUsage(turnHome, hermesSessionId, {
+            baseUrl: rec?.baseUrl,
+            provider: rec?.provider,
+          })
+        : null;
       if (usage) this.emitEvent(sessionId, { type: 'hermes-mgr', subtype: 'context-usage', ...usage });
     }
     this.emitEvent(sessionId, event);
