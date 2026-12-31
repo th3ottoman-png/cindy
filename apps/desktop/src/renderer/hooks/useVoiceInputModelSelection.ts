@@ -31,7 +31,7 @@ export function useVoiceInputModelSelection(): {
   setRefinerProvider: (provider: string) => Promise<void>;
   setRefinerFallbackProvider: (provider: string) => Promise<void>;
   saveCustomAsr: (config: {
-    protocol: 'openai-realtime' | 'qwen-realtime';
+    protocol: 'openai-realtime' | 'qwen-realtime' | 'qwen-http-asr' | 'openai-http-transcriptions';
     websocketUrl: string;
     model: string;
   }, apiKey?: string) => Promise<boolean>;
@@ -107,7 +107,7 @@ export function useVoiceInputModelSelection(): {
 
   const saveCustomAsr = useCallback(async (
     config: {
-      protocol: 'openai-realtime' | 'qwen-realtime';
+      protocol: 'openai-realtime' | 'qwen-realtime' | 'qwen-http-asr' | 'openai-http-transcriptions';
       websocketUrl: string;
       model: string;
     },

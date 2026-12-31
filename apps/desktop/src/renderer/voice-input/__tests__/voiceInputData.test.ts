@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   createVoiceInputShortcutFromMacNativeKeys,
+  DEFAULT_VOICE_INPUT_REFINEMENT_INSTRUCTIONS,
   getDefaultVoiceInputSettings,
   isVoiceInputBareFunctionKeyShortcut,
   isVoiceInputMacNativeKeyboardShortcutPressed,
@@ -17,6 +18,41 @@ import {
   createVoiceInputShortcutFromEvent,
   getVoiceInputBareModifierCodeFromEvent,
 } from '../shortcut';
+
+describe('voice input refinement instructions defaults', () => {
+  it('defaults to English refinement rules', () => {
+    const defaults = getDefaultVoiceInputSettings('darwin', 'global');
+    expect(defaults.refinementInstructions).toBe(DEFAULT_VOICE_INPUT_REFINEMENT_INSTRUCTIONS);
+    expect(defaults.refinementInstructions).not.toMatch(/[\u4e00-\u9fff]/);
+  });
+
+  it('migrates the unmodified legacy Chinese default to English while preserving custom rules', () => {
+    const legacyZhDefault = [
+      '让文本清楚自然，不明显改写；保留我的语气，不改成公文或客服话术。',
+      '保留技术词、模型名、产品名、变量、路径、命令和大小写。',
+      '可补标点、断句和必要换行；删除无意义口头词、口吃和重复。',
+      '遇到“不对”“不是”“我的意思是”等自我修正，以后面的说法为准。',
+    ].join('\n');
+
+    expect(
+      normalizeVoiceInputSettings({ refinementInstructions: legacyZhDefault }, 'darwin', 'global')
+        .refinementInstructions,
+    ).toBe(DEFAULT_VOICE_INPUT_REFINEMENT_INSTRUCTIONS);
+
+    // Also migrates a partially-backspaced copy of the legacy Chinese default.
+    const truncatedLegacyZh = legacyZhDefault.slice(0, -3);
+    expect(
+      normalizeVoiceInputSettings({ refinementInstructions: truncatedLegacyZh }, 'darwin', 'global')
+        .refinementInstructions,
+    ).toBe(DEFAULT_VOICE_INPUT_REFINEMENT_INSTRUCTIONS);
+
+    const custom = 'Keep bullet points and preserve exact CLI flags.';
+    expect(
+      normalizeVoiceInputSettings({ refinementInstructions: custom }, 'darwin', 'global')
+        .refinementInstructions,
+    ).toBe(custom);
+  });
+});
 
 describe('voice input language defaults', () => {
   it('defaults Global to auto and Mainland China to Simplified Chinese', () => {

@@ -286,11 +286,18 @@ export const VOICE_INPUT_CODE_TO_MAC_NATIVE_KEY_CODE: Readonly<Record<string, nu
 
 const VOICE_INPUT_FUNCTION_KEY_CODE_PATTERN = /^F(?:[1-9]|1[0-9]|2[0-4])$/;
 
-export const DEFAULT_VOICE_INPUT_REFINEMENT_INSTRUCTIONS = [
+const LEGACY_ZH_DEFAULT_REFINEMENT_INSTRUCTIONS = [
   '让文本清楚自然，不明显改写；保留我的语气，不改成公文或客服话术。',
   '保留技术词、模型名、产品名、变量、路径、命令和大小写。',
   '可补标点、断句和必要换行；删除无意义口头词、口吃和重复。',
   '遇到“不对”“不是”“我的意思是”等自我修正，以后面的说法为准。',
+].join('\n');
+
+export const DEFAULT_VOICE_INPUT_REFINEMENT_INSTRUCTIONS = [
+  'Keep the text clear and natural without heavy rewriting; preserve my tone instead of making it sound formal or like customer support.',
+  'Preserve technical terms, model names, product names, variables, paths, commands, and original capitalization.',
+  'Add punctuation, sentence breaks, and necessary line breaks; remove filler words, stutters, and repetitions.',
+  'When I self-correct (e.g. "no", "wait", "I mean"), keep the corrected phrasing.',
 ].join('\n');
 
 export function getDefaultVoiceInputShortcut(platform?: string): VoiceInputShortcut | null {
@@ -1032,12 +1039,23 @@ function hasMacNativeModifierGroup(keySet: ReadonlySet<string>, left: string, ri
   return keySet.has(left) || keySet.has(right);
 }
 
+const LEGACY_ZH_DEFAULT_REFINEMENT_PREFIX = '让文本清楚自然，不明显改写；保留我的语气';
+
 function normalizeRefinementInstructions(value: unknown, fallback: string): string {
   if (typeof value !== 'string') return fallback;
   const normalized = value
     .replace(/\r\n?/g, '\n')
     .slice(0, MAX_VOICE_INPUT_REFINEMENT_INSTRUCTIONS_CHARS);
-  return normalized.trim().length > 0 ? normalized : fallback;
+  const trimmed = normalized.trim();
+  if (
+    trimmed.length === 0
+    || trimmed === LEGACY_ZH_DEFAULT_REFINEMENT_INSTRUCTIONS
+    || (trimmed.startsWith(LEGACY_ZH_DEFAULT_REFINEMENT_PREFIX)
+      && LEGACY_ZH_DEFAULT_REFINEMENT_INSTRUCTIONS.startsWith(trimmed))
+  ) {
+    return fallback;
+  }
+  return normalized;
 }
 
 function dictionaryTextKey(text: string): string {

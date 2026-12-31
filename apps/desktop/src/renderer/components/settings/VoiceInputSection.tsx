@@ -71,10 +71,12 @@ import {
 import { requestRendererMicrophonePermission } from '@/voice-input/startGuards';
 import {
   canReuseVoiceInputCustomAsrCredential,
+  isVoiceInputCustomHttpAsrProtocol,
   MAX_CUSTOM_ASR_API_KEY_CHARS,
   MAX_CUSTOM_ASR_MODEL_CHARS,
   MAX_CUSTOM_ASR_WEBSOCKET_URL_CHARS,
   validateVoiceInputCustomAsrWebsocketUrl,
+  type VoiceInputCustomAsrProtocol,
 } from '../../../shared/voiceInputCustomAsr';
 import type { VoiceInputConnectionTestFailureReason } from '../../../shared/voiceInputConnectionTest';
 
@@ -390,7 +392,7 @@ function VoiceInputServiceSourceCard() {
     clearCustomAsrApiKey,
     resetToDefault,
   } = useVoiceInputModelSelection();
-  const [customAsrProtocol, setCustomAsrProtocol] = useState<'openai-realtime' | 'qwen-realtime'>('openai-realtime');
+  const [customAsrProtocol, setCustomAsrProtocol] = useState<VoiceInputCustomAsrProtocol>('openai-realtime');
   const [customAsrWebsocketUrl, setCustomAsrWebsocketUrl] = useState('');
   const [customAsrModel, setCustomAsrModel] = useState('');
   const [customAsrApiKey, setCustomAsrApiKey] = useState('');
@@ -524,7 +526,11 @@ function VoiceInputServiceSourceCard() {
     return t('settings.voiceInput.serviceSource.credentialError.gatewayMissing');
   }, [byok, readiness, t]);
 
-  const customAsrUrlValidationError = validateVoiceInputCustomAsrWebsocketUrl(customAsrWebsocketUrl);
+  const customAsrIsHttp = isVoiceInputCustomHttpAsrProtocol(customAsrProtocol);
+  const customAsrUrlValidationError = validateVoiceInputCustomAsrWebsocketUrl(
+    customAsrWebsocketUrl,
+    customAsrProtocol,
+  );
   const customAsrUrlInvalid = Boolean(customAsrWebsocketUrl.trim() && customAsrUrlValidationError);
   const customAsrEndpointRequiresNewKey = customAsrApiKeyConfigured
     && customAsrUrlValidationError === null
@@ -692,6 +698,14 @@ function VoiceInputServiceSourceCard() {
                       value: 'qwen-realtime',
                       label: t('settings.voiceInput.serviceSource.customAsr.protocol.qwen'),
                     },
+                    {
+                      value: 'qwen-http-asr',
+                      label: 'Qwen HTTP ASR (chat/completions)',
+                    },
+                    {
+                      value: 'openai-http-transcriptions',
+                      label: 'OpenAI HTTP (/audio/transcriptions)',
+                    },
                   ]}
                   onChange={(value) => {
                     customAsrFormDirtyRef.current = true;
@@ -702,8 +716,14 @@ function VoiceInputServiceSourceCard() {
               </VoiceInputInlineSettingRow>
 
               <VoiceInputInlineSettingRow
-                label={t('settings.voiceInput.serviceSource.customAsr.websocketUrl.label')}
-                hint={t('settings.voiceInput.serviceSource.customAsr.websocketUrl.hint')}
+                label={customAsrIsHttp
+                  ? 'Endpoint URL'
+                  : t('settings.voiceInput.serviceSource.customAsr.websocketUrl.label')}
+                hint={customAsrProtocol === 'qwen-http-asr'
+                  ? 'Base URL or /chat/completions URL (https:// or local http://127.0.0.1).'
+                  : customAsrProtocol === 'openai-http-transcriptions'
+                    ? 'Base URL or /audio/transcriptions URL (https:// or local http://127.0.0.1).'
+                    : t('settings.voiceInput.serviceSource.customAsr.websocketUrl.hint')}
               >
                 <input
                   type="url"
@@ -714,7 +734,11 @@ function VoiceInputServiceSourceCard() {
                     customAsrFormDirtyRef.current = true;
                     setCustomAsrWebsocketUrl(event.target.value);
                   }}
-                  placeholder={t('settings.voiceInput.serviceSource.customAsr.websocketUrl.placeholder')}
+                  placeholder={customAsrProtocol === 'qwen-http-asr'
+                    ? 'https://token-plan.maas.qwencloudapi.com/compatible-mode/v1'
+                    : customAsrProtocol === 'openai-http-transcriptions'
+                      ? 'http://127.0.0.1:8000/v1'
+                      : t('settings.voiceInput.serviceSource.customAsr.websocketUrl.placeholder')}
                   maxLength={MAX_CUSTOM_ASR_WEBSOCKET_URL_CHARS}
                   spellCheck={false}
                   autoComplete="off"
@@ -732,7 +756,9 @@ function VoiceInputServiceSourceCard() {
                   role="alert"
                   className="text-12 text-[var(--error-fg)]"
                 >
-                  {t('settings.voiceInput.serviceSource.customAsr.websocketUrl.invalid')}
+                  {customAsrIsHttp
+                    ? 'Enter a valid https:// URL (or http://localhost / http://127.0.0.1 for a local server).'
+                    : t('settings.voiceInput.serviceSource.customAsr.websocketUrl.invalid')}
                 </p>
               ) : null}
 
@@ -967,6 +993,22 @@ function VoiceInputCollapsibleTextarea({
   collapseLabel,
   className,
 }: VoiceInputCollapsibleTextareaProps) {
+  const [draft, setDraft] = useState(value);
+  const focusedRef = useRef(false);
+
+  useEffect(() => {
+    if (!focusedRef.current) {
+      setDraft(value);
+    }
+  }, [value]);
+
+  useEffect(() => {
+    if (!expanded) {
+      focusedRef.current = false;
+      setDraft(value);
+    }
+  }, [expanded, value]);
+
   return (
     <div className={className}>
       <div className="flex items-center justify-between gap-4">
@@ -1005,8 +1047,26 @@ function VoiceInputCollapsibleTextarea({
       {expanded ? (
         <textarea
           id={id}
-          value={value}
-          onChange={(event) => onChange(event.currentTarget.value)}
+          value={draft}
+          onFocus={() => {
+            focusedRef.current = true;
+          }}
+          onChange={(event) => {
+            const next = event.currentTarget.value;
+            setDraft(next);
+            if (next.trim().length > 0) {
+              onChange(next);
+            }
+          }}
+          onBlur={() => {
+            focusedRef.current = false;
+            if (draft.trim().length === 0) {
+              onChange('');
+              setDraft(value);
+            } else if (draft !== value) {
+              onChange(draft);
+            }
+          }}
           maxLength={maxLength}
           rows={rows}
           aria-label={ariaLabel}

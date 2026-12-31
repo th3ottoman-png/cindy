@@ -392,7 +392,7 @@ type VoiceInputModelSelectionWire = {
   asrProviderChain: VoiceInputProviderKind[];
   asrProviderChainSource: 'default' | 'configured';
   customAsr?: {
-    protocol: 'openai-realtime' | 'qwen-realtime';
+    protocol: 'openai-realtime' | 'qwen-realtime' | 'qwen-http-asr' | 'openai-http-transcriptions';
     websocketUrl: string;
     model: string;
   };
@@ -423,7 +423,7 @@ type VoiceInputModelSelectionPatchWire = {
   refinerProvider?: string | null;
   refinerModel?: string | null;
   customAsr?: {
-    protocol: 'openai-realtime' | 'qwen-realtime';
+    protocol: 'openai-realtime' | 'qwen-realtime' | 'qwen-http-asr' | 'openai-http-transcriptions';
     websocketUrl: string;
     model: string;
   } | null;

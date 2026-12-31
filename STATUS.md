@@ -10,6 +10,21 @@ was weaker, the weaker label is used and the roadmap row reflects it.
 
 ---
 
+## 2026-12-31 (br) - Voice input: English refinement rules, HTTP custom ASR (Qwen/OpenAI), and QwenCloud Token Plan TTS host: `live-proven`
+
+- **Changed:**
+  - `apps/desktop/src/shared/voiceInputData.ts`, `apps/desktop/src/renderer/voice-input/__tests__/voiceInputData.test.ts`: replaced the Chinese `DEFAULT_VOICE_INPUT_REFINEMENT_INSTRUCTIONS` with English rules and auto-migrated exact or truncated copies of the legacy Chinese default on load while preserving custom rules.
+  - `apps/desktop/src/renderer/components/settings/VoiceInputSection.tsx`: fixed `VoiceInputCollapsibleTextarea` so Select-All + Delete no longer snaps the default text back mid-edit (blurring empty resets to default); added `Qwen HTTP ASR (chat/completions)` (`qwen-http-asr`) and `OpenAI HTTP (/audio/transcriptions)` (`openai-http-transcriptions`) options and HTTP URL validation/labels to Custom ASR.
+  - `apps/desktop/src/shared/voiceInputCustomAsr.ts`, `apps/desktop/src/shared/__tests__/voiceInputCustomAsr.test.ts`, `apps/desktop/src/main/voice-input/CustomHttpAsrProvider.ts` (new), `apps/desktop/src/main/voice-input/__tests__/CustomHttpAsrProvider.test.ts` (new), `apps/desktop/src/main/voice-input/index.ts`, `apps/desktop/src/preload/preload.ts`, `apps/desktop/src/renderer/vite-env.d.ts`, `apps/desktop/src/renderer/hooks/useVoiceInputModelSelection.ts`: added HTTP batch custom ASR support (`qwen-audio-*` routes to DashScope native `/api/v1/services/aigc/multimodal-generation/generation` with `X-DashScope-SSE: disable`, `input_audio`, and required `parameters: { format: "wav", sample_rate: "16000" }`, with strategy caching and fallback; `openai-http-transcriptions` posts multipart WAV to `/audio/transcriptions`). Logged connection-test error detail in `main-*.log`.
+  - `apps/desktop/src/main/voice-conversation/models.ts`, `apps/desktop/src/shared/speechProviderSetup.ts`: added `token-plan.maas.qwencloudapi.com` (and `token-plan.ap-southeast-1.maas.aliyuncs.com` reference) for `qwen-audio-3.0-tts-plus`.
+  - `docs/design-rules/design-inventory.md`: regenerated for `VoiceInputSection.tsx`.
+- **Verified:**
+  - `live-proven` in packaged `/Applications/Cindy.app` (signed with `"M1ND Signing"`, `codesign --verify --deep --strict` passed): Refinement rules migrated to English and editable; live dictation via QwenCloud Token Plan `qwen-audio-3.0-asr-flash` (~9.6 s speech, `stableReceivedMs: 11674`, ~2 s round-trip after stop, zero dropped audio after turning off Speaker Filter).
+  - `unit-tested`: targeted voice Vitest suites (`48/48` + `126/126` across 9 files), full workspace `pnpm typecheck`, `pnpm check:test-hygiene` (`361 files within baseline`), `pnpm test:runner` (`613 pass / 0 fail`). `openai-http-transcriptions` and QwenCloud TTS host are `unit-tested` only.
+- **Open:** **Test Connection** sends a 0.5 s synthetic sine-wave probe that `qwen-audio-3.0-asr-flash` rejects with HTTP 400 even though real speech dictation succeeds; owner chose to leave as-is.
+
+---
+
 ## 2026-12-30 (bq) - Provider settings no longer rewrite `providers.yaml`: `live-proven`
 
 - **Defect:** adding, editing or removing a provider in Settings rebuilt the whole file from the valid entries, so comments,
