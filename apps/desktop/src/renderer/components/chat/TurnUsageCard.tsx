@@ -45,9 +45,9 @@ export function TurnUsageCard({ details, money, costUsd, isEstimate = false, lab
           data-testid="turn-usage-trigger"
           aria-label={t('chat.turnUsage.openLabel')}
           className={cn(
-            'inline-flex h-6 items-center rounded-full border-0 bg-transparent p-0 text-12 font-normal whitespace-nowrap',
+            'inline-flex h-6 items-center rounded-md border-0 bg-transparent px-1 text-12 font-normal whitespace-nowrap',
             'cursor-pointer text-[var(--settings-section-desc)] transition-colors hover:text-[var(--text-primary)]',
-            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--focus-ring)]',
+            'focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[var(--text-tertiary)]/50',
             className,
           )}
           onPointerEnter={() => setOpen(true)}
@@ -63,6 +63,7 @@ export function TurnUsageCard({ details, money, costUsd, isEstimate = false, lab
         className="w-[268px] p-0"
         data-testid="turn-usage-card"
         onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
         onPointerLeave={close}
         onKeyDown={(event) => {
           if (event.key === 'Escape') close();
