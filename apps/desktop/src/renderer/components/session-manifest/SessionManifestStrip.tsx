@@ -313,13 +313,13 @@ export function SessionManifestStrip({
                 data-proposal-id={proposal.id}
                 className="rounded px-2 py-1.5 text-[var(--text-secondary,#bbb)]"
               >
-                <div className="text-[11px]">
+                <div className="text-11">
                   <span className="font-medium text-[var(--text-primary,#fff)]">{proposal.proposedByName}</span>
                   {' proposes '}
                   <span className="font-medium text-[var(--text-primary,#fff)]">{proposal.name}</span>
-                  <code className="pl-2 text-[10px] text-[var(--text-placeholder)]">{proposal.rosterId}</code>
+                  <code className="pl-2 text-10 text-[var(--text-placeholder)]">{proposal.rosterId}</code>
                 </div>
-                <div className="mt-0.5 text-[11px]">{proposal.reason}</div>
+                <div className="mt-0.5 text-11">{proposal.reason}</div>
                 <div className="mt-1 flex items-center gap-2">
                   <button
                     type="button"
@@ -327,7 +327,7 @@ export function SessionManifestStrip({
                     data-proposal-id={proposal.id}
                     disabled={decidingProposal === proposal.id}
                     onClick={() => void handleDecideProposal(proposal.id, 'confirm')}
-                    className="rounded border border-[var(--border-strong,#555)] px-2 py-0.5 text-[11px] text-[var(--text-primary,#fff)] hover:bg-[var(--surface-active,#2c2d36)] disabled:opacity-50"
+                    className="rounded border border-[var(--border-strong,#555)] px-2 py-0.5 text-11 text-[var(--text-primary,#fff)] hover:bg-[var(--surface-active,#2c2d36)] disabled:opacity-50"
                   >
                     {decidingProposal === proposal.id ? 'Working…' : 'Confirm'}
                   </button>
@@ -337,7 +337,7 @@ export function SessionManifestStrip({
                     data-proposal-id={proposal.id}
                     disabled={decidingProposal === proposal.id}
                     onClick={() => void handleDecideProposal(proposal.id, 'dismiss')}
-                    className="rounded border border-[var(--border-subtle,#333)] px-2 py-0.5 text-[11px] text-[var(--text-secondary,#aaa)] hover:text-[var(--text-primary,#fff)] disabled:opacity-50"
+                    className="rounded border border-[var(--border-subtle,#333)] px-2 py-0.5 text-11 text-[var(--text-secondary,#aaa)] hover:text-[var(--text-primary,#fff)] disabled:opacity-50"
                   >
                     Dismiss
                   </button>
@@ -383,15 +383,15 @@ export function SessionManifestStrip({
               >
                 <div className="flex flex-wrap items-baseline gap-2">
                   <span className="font-medium text-[var(--text-primary,#fff)]">{row.label}</span>
-                  <code className="text-[11px] text-[var(--text-secondary,#999)]">
+                  <code className="text-11 text-[var(--text-secondary,#999)]">
                     {row.file}
                     {row.line ? `:${row.line}` : ''}
                   </code>
                   {row.locator && (
-                    <span className="text-[11px] text-[var(--text-placeholder)]">{row.locator}</span>
+                    <span className="text-11 text-[var(--text-placeholder)]">{row.locator}</span>
                   )}
                 </div>
-                <div className="mt-0.5 text-[11px]">
+                <div className="mt-0.5 text-11">
                   {row.reason} · {row.trust} · {row.declaredInterface}
                 </div>
                 {row.kind === 'teammate' && (() => {
@@ -405,7 +405,7 @@ export function SessionManifestStrip({
                         data-roster-id={rosterId}
                         disabled={removingTeammate === rosterId}
                         onClick={() => void handleRemoveTeammate(rosterId)}
-                        className="rounded border border-[var(--border-subtle,#333)] px-2 py-0.5 text-[11px] text-[var(--text-secondary,#aaa)] hover:text-[var(--text-primary,#fff)] disabled:opacity-50"
+                        className="rounded border border-[var(--border-subtle,#333)] px-2 py-0.5 text-11 text-[var(--text-secondary,#aaa)] hover:text-[var(--text-primary,#fff)] disabled:opacity-50"
                       >
                         {removingTeammate === rosterId ? 'Removing…' : 'Remove teammate'}
                       </button>
@@ -419,7 +419,7 @@ export function SessionManifestStrip({
                         disabled={togglingMayPropose === rosterId}
                         onClick={() => void handleToggleMayPropose(rosterId, !mayPropose)}
                         title="Let this teammate propose other agents. Nothing joins until you confirm."
-                        className={`rounded border px-2 py-0.5 text-[11px] disabled:opacity-50 ${
+                        className={`rounded border px-2 py-0.5 text-11 disabled:opacity-50 ${
                           mayPropose
                             ? 'border-[var(--border-strong,#555)] text-[var(--text-primary,#fff)]'
                             : 'border-[var(--border-subtle,#333)] text-[var(--text-secondary,#aaa)] hover:text-[var(--text-primary,#fff)]'
@@ -440,7 +440,7 @@ export function SessionManifestStrip({
       {result && !loadOpen && (
         <div
           data-testid="manifest-result"
-          className="border-t border-[var(--border-subtle,#2a2a30)] px-3 py-1.5 text-[11px] text-[var(--text-secondary,#aaa)]"
+          className="border-t border-[var(--border-subtle,#2a2a30)] px-3 py-1.5 text-11 text-[var(--text-secondary,#aaa)]"
         >
           {result}
         </div>
@@ -457,7 +457,7 @@ export function SessionManifestStrip({
             value={yamlText}
             onChange={(event) => setYamlText(event.target.value)}
             spellCheck={false}
-            className="h-28 w-full resize-y rounded border border-[var(--border-subtle,#333)] bg-[var(--background-secondary,#1e1e24)] p-2 font-mono text-[11px] text-[var(--text-primary,#fff)] outline-none"
+            className="h-28 w-full resize-y rounded border border-[var(--border-subtle,#333)] bg-[var(--background-secondary,#1e1e24)] p-2 font-mono text-11 text-[var(--text-primary,#fff)] outline-none"
           />
           <div className="mt-1.5 flex flex-wrap items-center gap-2">
             <button

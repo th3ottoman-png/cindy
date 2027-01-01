@@ -167,7 +167,7 @@ export function QuickSwitcherDialog({
           />
           {loading && <Loader2 size={16} className="animate-spin text-blue-400 shrink-0" />}
           <div className="flex items-center gap-1.5 shrink-0 text-xs text-[var(--text-muted,#777)]">
-            <kbd className="px-1.5 py-0.5 rounded bg-[var(--surface-hover,#2a2a32)] border border-[var(--border-subtle,#444)] text-[10px] font-mono">
+            <kbd className="px-1.5 py-0.5 rounded bg-[var(--surface-hover,#2a2a32)] border border-[var(--border-subtle,#444)] text-10 font-mono">
               ESC
             </kbd>
           </div>
@@ -260,7 +260,7 @@ export function QuickSwitcherDialog({
                       <span className="font-medium text-sm truncate text-white">{item.title}</span>
                       {item.badge && (
                         <span
-                          className={`px-1.5 py-0.5 rounded text-[10px] uppercase font-mono border ${getCategoryBadgeClass(
+                          className={`px-1.5 py-0.5 rounded text-10 uppercase font-mono border ${getCategoryBadgeClass(
                             item.category,
                           )}`}
                         >
@@ -278,7 +278,7 @@ export function QuickSwitcherDialog({
                         {item.tags.slice(0, 4).map((tag) => (
                           <span
                             key={tag}
-                            className="inline-flex items-center gap-0.5 text-[10px] text-[var(--text-secondary,#999)] bg-[var(--surface-subtle,#1b1b20)] px-1.5 py-0.5 rounded"
+                            className="inline-flex items-center gap-0.5 text-10 text-[var(--text-secondary,#999)] bg-[var(--surface-subtle,#1b1b20)] px-1.5 py-0.5 rounded"
                           >
                             <Tag size={9} />
                             {tag}
@@ -300,7 +300,7 @@ export function QuickSwitcherDialog({
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-between px-4 py-2 border-t border-[var(--border-subtle,#333)] bg-[var(--background-tertiary,#18181d)] text-[11px] text-[var(--text-muted,#777)] font-mono">
+        <div className="flex items-center justify-between px-4 py-2 border-t border-[var(--border-subtle,#333)] bg-[var(--background-tertiary,#18181d)] text-11 text-[var(--text-muted,#777)] font-mono">
           <div className="flex items-center gap-3">
             <span>↑↓ navigate</span>
             <span>↵ select</span>

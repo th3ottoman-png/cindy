@@ -1,6 +1,7 @@
 import React, { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { Layers, FileText, ExternalLink, Copy, Check, Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Tip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { makerChatStore } from '@/lib/makerChatStore';
 import { collectGeneratedFiles, type GeneratedFileRef } from '@/lib/generatedFiles';
@@ -51,7 +52,7 @@ export function ArtifactsTabBody({ ctx }: TabKindBodyProps) {
         <div className="flex items-center gap-1.5">
           <Layers className="h-4 w-4 text-primary" />
           <span className="font-semibold text-sm">Artifacts & Files</span>
-          <span className="ml-1 rounded-full bg-secondary/70 px-2 py-0.5 text-[10px] text-muted-foreground font-mono">
+          <span className="ml-1 rounded-full bg-secondary/70 px-2 py-0.5 text-10 text-muted-foreground font-mono">
             {artifacts.length}
           </span>
         </div>
@@ -62,13 +63,13 @@ export function ArtifactsTabBody({ ctx }: TabKindBodyProps) {
           <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border/80 p-8 text-center text-muted-foreground">
             <Layers className="mb-2 h-8 w-8 text-muted-foreground/50" />
             <div className="font-medium text-foreground">No artifacts generated yet</div>
-            <p className="mt-1 text-[11px] leading-relaxed max-w-[260px]">
+            <p className="mt-1 text-11 leading-relaxed max-w-[260px]">
               Files, scripts, diagrams, and documents created by the agent during this conversation will appear here for fast inspection.
             </p>
           </div>
         ) : (
           <div className="space-y-2">
-            <div className="font-medium text-[11px] text-muted-foreground uppercase tracking-wider px-1">
+            <div className="font-medium text-11 text-muted-foreground uppercase tracking-wider px-1">
               Generated Files ({artifacts.length})
             </div>
 
@@ -89,7 +90,7 @@ export function ArtifactsTabBody({ ctx }: TabKindBodyProps) {
                           {fileName}
                         </span>
                       </div>
-                      <div className="mt-1 flex items-center gap-2 text-[10px] text-muted-foreground">
+                      <div className="mt-1 flex items-center gap-2 text-10 text-muted-foreground">
                         <span className="rounded bg-muted px-1.5 py-0.2 font-mono">
                           {sourceLabel}
                         </span>
@@ -97,37 +98,40 @@ export function ArtifactsTabBody({ ctx }: TabKindBodyProps) {
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => copyPath(file.path)}
-                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                        title="Copy file path"
-                        aria-label="Copy file path"
-                      >
-                        {copiedPath === file.path ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleReveal(file.path)}
-                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                        title="Reveal in Finder / Explorer"
-                        aria-label="Reveal in Finder / Explorer"
-                      >
-                        <ExternalLink className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleOpen(file.path)}
-                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                        title="Open file"
-                        aria-label="Open file"
-                      >
-                        <Eye className="h-3.5 w-3.5" />
-                      </button>
+                      <Tip text="Copy file path">
+                        <button
+                          type="button"
+                          onClick={() => copyPath(file.path)}
+                          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          aria-label="Copy file path"
+                        >
+                          {copiedPath === file.path ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+                        </button>
+                      </Tip>
+                      <Tip text="Reveal in Finder / Explorer">
+                        <button
+                          type="button"
+                          onClick={() => handleReveal(file.path)}
+                          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          aria-label="Reveal in Finder / Explorer"
+                        >
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </button>
+                      </Tip>
+                      <Tip text="Open file">
+                        <button
+                          type="button"
+                          onClick={() => handleOpen(file.path)}
+                          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                          aria-label="Open file"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                        </button>
+                      </Tip>
                     </div>
                   </div>
 
-                  <div className="mt-2 border-t border-border/40 pt-1.5 text-[10px] text-muted-foreground font-mono truncate" title={file.path}>
+                  <div className="mt-2 border-t border-border/40 pt-1.5 text-10 text-muted-foreground font-mono truncate" title={file.path}>
                     {file.path}
                   </div>
                 </div>

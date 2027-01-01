@@ -245,14 +245,13 @@ export function NewProjectDialog({
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
-        <Dialog.Overlay className="modal-scrim fixed inset-0 z-[10000] bg-black/60 backdrop-blur-sm" />
+        <Dialog.Overlay className="modal-scrim fixed inset-0 z-[10000]" />
         <Dialog.Content
           onPointerDownOutside={(e) => e.preventDefault()}
           className={cn(
-            'fixed left-1/2 top-1/2 z-[10001] -translate-x-1/2 -translate-y-1/2',
+            'modal-panel fixed left-1/2 top-1/2 z-[10001] -translate-x-1/2 -translate-y-1/2',
             'w-[min(540px,calc(100vw-32px))] max-h-[90vh] overflow-y-auto',
-            'rounded-xl border border-[var(--border-subtle)] bg-[var(--background-modal,#1c1e24)]',
-            'p-6 shadow-2xl outline-none text-[var(--foreground)]',
+            'p-6 outline-none text-[var(--foreground)]',
           )}
         >
           <div className="flex items-start justify-between">

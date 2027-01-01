@@ -9,6 +9,7 @@ import {
   Globe,
   Cpu,
 } from 'lucide-react';
+import { Tip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import type {
@@ -150,31 +151,34 @@ export function LocalServicesPanel() {
             Active Services
           </span>
           {services.filter((s) => s.running).length > 0 && (
-            <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            <span className="px-1.5 py-0.2 rounded text-10 font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
               {services.filter((s) => s.running).length} running
             </span>
           )}
         </div>
         <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setShowStartForm((v) => !v)}
-            aria-label="Start a new dev service"
-            title="Start a new dev service"
-            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20 transition"
-          >
-            <Play size={10} />
-            New
-          </button>
-          <button
-            type="button"
-            onClick={() => void fetchServices()}
-            disabled={loading}
-            aria-label="Refresh active services"
-            className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted/50 transition"
-          >
-            <RotateCcw size={12} className={cn(loading && 'animate-spin')} />
-          </button>
+          <Tip text="Start a new dev service">
+            <button
+              type="button"
+              onClick={() => setShowStartForm((v) => !v)}
+              aria-label="Start a new dev service"
+              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-11 font-medium bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20 transition"
+            >
+              <Play size={10} />
+              New
+            </button>
+          </Tip>
+          <Tip text="Refresh active services">
+            <button
+              type="button"
+              onClick={() => void fetchServices()}
+              disabled={loading}
+              aria-label="Refresh active services"
+              className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted/50 transition"
+            >
+              <RotateCcw size={12} className={cn(loading && 'animate-spin')} />
+            </button>
+          </Tip>
         </div>
       </div>
 
@@ -215,7 +219,7 @@ export function LocalServicesPanel() {
             <button
               type="button"
               onClick={() => setShowStartForm(false)}
-              className="px-2 py-0.5 rounded text-[11px] text-muted-foreground hover:text-foreground border border-border/40 transition"
+              className="px-2 py-0.5 rounded text-11 text-muted-foreground hover:text-foreground border border-border/40 transition"
             >
               Cancel
             </button>
@@ -223,7 +227,7 @@ export function LocalServicesPanel() {
               type="button"
               onClick={() => void handleStart()}
               disabled={acting === 'new' || !formName.trim() || !formCommand.trim()}
-              className="px-2 py-0.5 rounded text-[11px] font-medium bg-primary/15 text-primary hover:bg-primary/25 border border-primary/25 transition disabled:opacity-50"
+              className="px-2 py-0.5 rounded text-11 font-medium bg-primary/15 text-primary hover:bg-primary/25 border border-primary/25 transition disabled:opacity-50"
             >
               Start
             </button>
@@ -233,7 +237,7 @@ export function LocalServicesPanel() {
 
       <div className="px-3 pb-2 space-y-1.5 max-h-64 overflow-y-auto">
         {services.length === 0 ? (
-          <p className="text-[11px] text-muted-foreground/70 py-1">
+          <p className="text-11 text-muted-foreground/70 py-1">
             No local dev servers detected. Servers started by agent bash commands appear here automatically.
           </p>
         ) : (
@@ -261,7 +265,7 @@ export function LocalServicesPanel() {
                     </span>
                     {svc.source === 'discovered' && (
                       <span
-                        className="px-1 rounded text-[10px] bg-amber-500/15 text-amber-300 border border-amber-500/25 shrink-0"
+                        className="px-1 rounded text-10 bg-amber-500/15 text-amber-300 border border-amber-500/25 shrink-0"
                         title="Started outside the supervisor (e.g. by an agent bash command)"
                       >
                         external
@@ -272,18 +276,18 @@ export function LocalServicesPanel() {
                     {svc.ports.map((p) => (
                       <span
                         key={p}
-                        className="px-1.5 py-0.2 rounded text-[10px] font-mono bg-muted/60 border border-border/40 text-foreground"
+                        className="px-1.5 py-0.2 rounded text-10 font-mono bg-muted/60 border border-border/40 text-foreground"
                       >
                         :{p}
                       </span>
                     ))}
                     {svc.uptimeMs !== undefined && (
-                      <span className="text-[10px] text-muted-foreground">up {formatUptime(svc.uptimeMs)}</span>
+                      <span className="text-10 text-muted-foreground">up {formatUptime(svc.uptimeMs)}</span>
                     )}
                   </div>
                 </div>
                 {svc.pid !== undefined && (
-                  <p className="text-[10px] font-mono text-muted-foreground/70 truncate" title={svc.command}>
+                  <p className="text-10 font-mono text-muted-foreground/70 truncate" title={svc.command}>
                     pid {svc.pid} · {svc.command}
                   </p>
                 )}
@@ -293,7 +297,7 @@ export function LocalServicesPanel() {
                       type="button"
                       onClick={() => void handleStop(svc)}
                       disabled={busy}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-11 font-medium bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition disabled:opacity-50"
                     >
                       <Square size={10} />
                       {svc.source === 'supervised' ? 'Stop' : 'Terminate'}
@@ -304,7 +308,7 @@ export function LocalServicesPanel() {
                       type="button"
                       onClick={() => void handleRestart(svc)}
                       disabled={busy}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition disabled:opacity-50"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-11 font-medium bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition disabled:opacity-50"
                     >
                       <RotateCcw size={10} />
                       Restart
@@ -314,7 +318,7 @@ export function LocalServicesPanel() {
                     <button
                       type="button"
                       onClick={() => void handleToggleLogs(svc)}
-                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-border/40 transition"
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-11 text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-border/40 transition"
                     >
                       {expandedLogs === svc.id ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
                       Logs
@@ -322,7 +326,7 @@ export function LocalServicesPanel() {
                   )}
                 </div>
                 {expandedLogs === svc.id && (
-                  <pre className="text-[10px] font-mono text-muted-foreground bg-muted/40 rounded p-1.5 max-h-32 overflow-y-auto whitespace-pre-wrap break-all">
+                  <pre className="text-10 font-mono text-muted-foreground bg-muted/40 rounded p-1.5 max-h-32 overflow-y-auto whitespace-pre-wrap break-all">
                     {logLines.length > 0 ? logLines.join('\n') : '(no output yet)'}
                   </pre>
                 )}

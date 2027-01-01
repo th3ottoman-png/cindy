@@ -120,7 +120,7 @@ export function WorktreeMergeStripView({
       <div className="flex flex-wrap items-center justify-between gap-2">
         {/* Left: branch indicators & diff summary */}
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex items-center gap-1.5 font-mono text-[11px] font-medium text-foreground">
+          <div className="flex items-center gap-1.5 font-mono text-11 font-medium text-foreground">
             <GitBranch size={13} className="text-primary" />
             <span className="truncate max-w-[140px]" title={worktreeBranch}>
               {worktreeBranch ?? 'worktree'}
@@ -132,7 +132,7 @@ export function WorktreeMergeStripView({
           </div>
 
           {/* Diff stats chip */}
-          <div className="flex items-center gap-1 rounded bg-background/80 px-1.5 py-0.5 text-[11px] font-mono border border-border/50">
+          <div className="flex items-center gap-1 rounded bg-background/80 px-1.5 py-0.5 text-11 font-mono border border-border/50">
             {totalFiles === 0 ? (
               <span className="text-muted-foreground">clean</span>
             ) : (
@@ -146,21 +146,21 @@ export function WorktreeMergeStripView({
 
           {/* Ahead / Behind count */}
           {(diff.ahead !== undefined || diff.behind !== undefined) && (
-            <span className="text-[11px] text-muted-foreground">
+            <span className="text-11 text-muted-foreground">
               ({diff.ahead ?? 0} ahead, {diff.behind ?? 0} behind)
             </span>
           )}
 
           {/* Status / Message */}
           {errorMessage && (
-            <span className="flex items-center gap-1 text-[11px] text-rose-500" title={errorMessage}>
+            <span className="flex items-center gap-1 text-11 text-rose-500" title={errorMessage}>
               <AlertCircle size={12} />
               <span className="truncate max-w-[220px]">{errorMessage}</span>
             </span>
           )}
 
           {merged && (
-            <span className="flex items-center gap-1 text-[11px] text-emerald-500 font-medium">
+            <span className="flex items-center gap-1 text-11 text-emerald-500 font-medium">
               <Check size={12} />
               Merged into {baseBranch}
             </span>
@@ -174,7 +174,7 @@ export function WorktreeMergeStripView({
               type="button"
               onClick={onToggleDetails}
               data-testid="worktree-review-diff-btn"
-              className="flex items-center gap-1 rounded px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-background hover:text-foreground border border-transparent hover:border-border"
+              className="flex items-center gap-1 rounded px-2 py-0.5 text-11 text-muted-foreground transition-colors hover:bg-background hover:text-foreground border border-transparent hover:border-border"
               title="Review modified files"
             >
               <FileCode size={12} />
@@ -189,7 +189,7 @@ export function WorktreeMergeStripView({
                 data-testid="worktree-council-pill"
                 data-state={council.gate.state}
                 title={council.error ?? council.gate.message}
-                className={`flex items-center gap-1 rounded border px-1.5 py-0.5 text-[11px] ${COUNCIL_PILL[council.gate.state] ?? ''}`}
+                className={`flex items-center gap-1 rounded border px-1.5 py-0.5 text-11 ${COUNCIL_PILL[council.gate.state] ?? ''}`}
               >
                 {council.gate.state === 'running' || councilBusy ? (
                   <Loader2 size={11} className="animate-spin" />
@@ -203,7 +203,7 @@ export function WorktreeMergeStripView({
                 onClick={onRunCouncil}
                 disabled={councilBusy || merging || loading || council.gate.state === 'empty'}
                 data-testid="worktree-council-run-btn"
-                className="rounded px-2 py-0.5 text-[11px] text-muted-foreground border border-border/50 hover:bg-background hover:text-foreground disabled:opacity-40"
+                className="rounded px-2 py-0.5 text-11 text-muted-foreground border border-border/50 hover:bg-background hover:text-foreground disabled:opacity-40"
                 title="Run the Council on this worktree's diff"
               >
                 Run council
@@ -232,7 +232,7 @@ export function WorktreeMergeStripView({
                 ? council.gate.message
                 : decision?.message ?? 'Merge worktree into working tree'
             }
-            className={`flex items-center gap-1 rounded px-2.5 py-0.5 text-[11px] font-medium transition-colors ${
+            className={`flex items-center gap-1 rounded px-2.5 py-0.5 text-11 font-medium transition-colors ${
               isAllowed
                 ? 'bg-primary text-primary-foreground hover:bg-primary/90 shadow-sm'
                 : 'bg-muted text-muted-foreground/60 cursor-not-allowed border border-border/40'
@@ -257,11 +257,11 @@ export function WorktreeMergeStripView({
       {detailsOpen && summary && summary.files.length > 0 && (
         <div
           data-testid="worktree-diff-drawer"
-          className="mt-1.5 rounded border border-border bg-background p-2 text-[11px]"
+          className="mt-1.5 rounded border border-border bg-background p-2 text-11"
         >
           <div className="mb-1 flex items-center justify-between font-medium text-muted-foreground">
             <span>Files changed ({summary.files.length}{summary.truncated ? '+' : ''})</span>
-            {decision && <span className="text-[10px] italic">{decision.message}</span>}
+            {decision && <span className="text-10 italic">{decision.message}</span>}
           </div>
           <div className="max-h-40 overflow-y-auto space-y-0.5 font-mono">
             {summary.files.map((file) => (
@@ -272,7 +272,7 @@ export function WorktreeMergeStripView({
                 <span className="truncate text-foreground" title={file.path}>
                   {file.path}
                 </span>
-                <span className="shrink-0 flex items-center gap-1.5 text-[10px]">
+                <span className="shrink-0 flex items-center gap-1.5 text-10">
                   {file.binary ? (
                     <span className="text-muted-foreground">binary</span>
                   ) : (

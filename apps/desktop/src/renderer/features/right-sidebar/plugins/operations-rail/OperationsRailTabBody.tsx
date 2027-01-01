@@ -16,6 +16,7 @@ import {
   Users,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { Tip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { toast } from '@/lib/toast';
 import {
@@ -221,21 +222,23 @@ export function OperationsRailTabBody(_props: TabKindBodyProps) {
             Operations Rail
           </span>
           {hasRunning && (
-            <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+            <span className="inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-10 font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-ping" />
               Active
             </span>
           )}
         </div>
-        <button
-          type="button"
-          onClick={() => void fetchOperations()}
-          disabled={loading}
-          aria-label="Refresh operations rail"
-          className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted/50 transition"
-        >
-          <RotateCcw size={13} className={cn(loading && 'animate-spin')} />
-        </button>
+        <Tip text="Refresh operations rail">
+          <button
+            type="button"
+            onClick={() => void fetchOperations()}
+            disabled={loading}
+            aria-label="Refresh operations rail"
+            className="p-1 rounded text-muted-foreground hover:text-foreground hover:bg-muted/50 transition"
+          >
+            <RotateCcw size={13} className={cn(loading && 'animate-spin')} />
+          </button>
+        </Tip>
       </div>
 
       {/* Active Services (ROADMAP 11.6) */}
@@ -253,7 +256,7 @@ export function OperationsRailTabBody(_props: TabKindBodyProps) {
               <span className="capitalize">{item.kind}s:</span>
               <span className="font-medium text-foreground">{item.count}</span>
               {item.running > 0 && (
-                <span className="px-1 py-0.2 rounded text-[10px] bg-emerald-500/20 text-emerald-300 font-bold">
+                <span className="px-1 py-0.2 rounded text-10 bg-emerald-500/20 text-emerald-300 font-semibold">
                   {item.running} active
                 </span>
               )}
@@ -268,7 +271,7 @@ export function OperationsRailTabBody(_props: TabKindBodyProps) {
           <div className="flex flex-col items-center justify-center h-48 text-muted-foreground text-center p-4">
             <Activity size={28} className="mb-2 opacity-40 text-primary" />
             <p className="text-xs font-medium">No operations in flight or scheduled</p>
-            <p className="text-[11px] text-muted-foreground/70 mt-1">
+            <p className="text-11 text-muted-foreground/70 mt-1">
               Active agent turns, background workers, bots, and cron schedules appear here.
             </p>
           </div>
@@ -302,7 +305,7 @@ export function OperationsRailTabBody(_props: TabKindBodyProps) {
                   <div className="flex items-center gap-1.5 shrink-0">
                     {renderStatusBadge(row.status)}
                     {row.atMs && (
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-10 text-muted-foreground">
                         {formatRelative(row.atMs, nowMs)}
                       </span>
                     )}
@@ -312,7 +315,7 @@ export function OperationsRailTabBody(_props: TabKindBodyProps) {
                 {/* Detail */}
                 {row.detail && (
                   <p
-                    className="text-[11px] text-muted-foreground line-clamp-2 font-mono bg-muted/30 px-2 py-1 rounded"
+                    className="text-11 text-muted-foreground line-clamp-2 font-mono bg-muted/30 px-2 py-1 rounded"
                     title={row.detail}
                   >
                     {row.detail}
@@ -329,7 +332,7 @@ export function OperationsRailTabBody(_props: TabKindBodyProps) {
                           type="button"
                           onClick={() => void handleCancel(row)}
                           disabled={isActing}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition disabled:opacity-50"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-11 font-medium bg-rose-500/10 text-rose-400 hover:bg-rose-500/20 border border-rose-500/20 transition disabled:opacity-50"
                         >
                           <Square size={10} />
                           Cancel
@@ -343,7 +346,7 @@ export function OperationsRailTabBody(_props: TabKindBodyProps) {
                           type="button"
                           onClick={() => void handleReplay(row)}
                           disabled={isActing}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition disabled:opacity-50"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-11 font-medium bg-blue-500/10 text-blue-400 hover:bg-blue-500/20 border border-blue-500/20 transition disabled:opacity-50"
                         >
                           <RotateCcw size={10} />
                           Replay
@@ -357,21 +360,22 @@ export function OperationsRailTabBody(_props: TabKindBodyProps) {
                             type="button"
                             onClick={() => void handleRunScheduleNow(row)}
                             disabled={isActing}
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20 transition disabled:opacity-50"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-11 font-medium bg-primary/10 text-primary hover:bg-primary/20 border border-primary/20 transition disabled:opacity-50"
                           >
                             <Play size={10} />
                             Run Now
                           </button>
-                          <button
-                            type="button"
-                            onClick={() => void handleDryRunSchedule(row)}
-                            disabled={isActing}
-                            title="Execute in a throwaway sandbox without writing to vault"
-                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 border border-amber-500/20 transition disabled:opacity-50"
-                          >
-                            <FlaskConical size={10} />
-                            Dry-Run
-                          </button>
+                          <Tip text="Execute in a throwaway sandbox without writing to vault">
+                            <button
+                              type="button"
+                              onClick={() => void handleDryRunSchedule(row)}
+                              disabled={isActing}
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-11 font-medium bg-amber-500/10 text-amber-400 hover:bg-amber-500/20 border border-amber-500/20 transition disabled:opacity-50"
+                            >
+                              <FlaskConical size={10} />
+                              Dry-Run
+                            </button>
+                          </Tip>
                         </React.Fragment>
                       );
                     }
@@ -381,7 +385,7 @@ export function OperationsRailTabBody(_props: TabKindBodyProps) {
                           key={act}
                           type="button"
                           onClick={() => handleOpen(row)}
-                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-border/40 transition ml-auto"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-11 font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 border border-border/40 transition ml-auto"
                         >
                           <ExternalLink size={10} />
                           Open

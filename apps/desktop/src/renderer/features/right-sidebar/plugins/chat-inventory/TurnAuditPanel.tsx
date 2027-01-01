@@ -10,6 +10,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { AlertTriangle, CheckCircle2, GitBranch, RefreshCw, ShieldQuestion } from 'lucide-react';
 
+import { Tip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { insertPromptIntoComposer } from '@/lib/composerActionsBus';
 import { makerChatStore } from '@/lib/makerChatStore';
@@ -73,14 +74,16 @@ export function TurnAuditPanel({ sessionId }: { sessionId: string }) {
           <ShieldQuestion className="h-4 w-4 text-primary" />
           Audit & Assumptions
         </span>
-        <button
-          type="button"
-          onClick={() => void load()}
-          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          title="Refresh audit"
-        >
-          <RefreshCw className="h-3.5 w-3.5" />
-        </button>
+        <Tip text="Refresh audit">
+          <button
+            type="button"
+            onClick={() => void load()}
+            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label="Refresh audit"
+          >
+            <RefreshCw className="h-3.5 w-3.5" />
+          </button>
+        </Tip>
       </div>
 
       <div className="flex-1 space-y-4 overflow-y-auto p-3">
@@ -96,7 +99,7 @@ export function TurnAuditPanel({ sessionId }: { sessionId: string }) {
         {audit && audit.auditedTurns > 0 && (
           <>
             <div className="rounded-lg border border-border/70 bg-card/60 p-3">
-              <div className="mb-2 flex items-center justify-between text-[11px] font-medium text-muted-foreground">
+              <div className="mb-2 flex items-center justify-between text-11 font-medium text-muted-foreground">
                 <span>Completion progress</span>
                 <span
                   className="font-mono font-semibold text-foreground"
@@ -111,7 +114,7 @@ export function TurnAuditPanel({ sessionId }: { sessionId: string }) {
                   style={{ width: `${audit.progress ?? 0}%` }}
                 />
               </div>
-              <div className="mt-2 text-[10px] text-muted-foreground">
+              <div className="mt-2 text-10 text-muted-foreground">
                 {audit.auditedTurns} audited turn{audit.auditedTurns === 1 ? '' : 's'} ·{' '}
                 {audit.lowConfidenceCount} low-confidence assumption
                 {audit.lowConfidenceCount === 1 ? '' : 's'}
@@ -119,7 +122,7 @@ export function TurnAuditPanel({ sessionId }: { sessionId: string }) {
             </div>
 
             <section className="space-y-1.5">
-              <div className="px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <div className="px-1 text-11 font-medium uppercase tracking-wider text-muted-foreground">
                 Assumptions ({audit.assumptions.length})
               </div>
               {audit.assumptions.length === 0 && (
@@ -140,20 +143,20 @@ export function TurnAuditPanel({ sessionId }: { sessionId: string }) {
                     {assumption.low ? (
                       <span
                         data-testid="assumption-low-pill"
-                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--warning-accent)] px-1.5 py-0.5 text-[10px] font-medium text-foreground"
+                        className="inline-flex shrink-0 items-center gap-1 rounded-full border border-[var(--warning-accent)] px-1.5 py-0.5 text-10 font-medium text-foreground"
                       >
                         <AlertTriangle className="h-3 w-3" />
                         Confidence:{' '}
                         {assumption.confidence === null ? 'unknown' : `${assumption.confidence}%`}
                       </span>
                     ) : (
-                      <span className="inline-flex shrink-0 items-center gap-1 text-[10px] text-muted-foreground">
+                      <span className="inline-flex shrink-0 items-center gap-1 text-10 text-muted-foreground">
                         <CheckCircle2 className="h-3 w-3" />
                         {assumption.confidence}%
                       </span>
                     )}
                   </div>
-                  <div className="mt-1 flex items-center justify-between gap-2 text-[10px] text-muted-foreground">
+                  <div className="mt-1 flex items-center justify-between gap-2 text-10 text-muted-foreground">
                     <span className="truncate">
                       Turn {assumption.turn}
                       {assumption.verify ? ` · check: ${assumption.verify}` : ''}
@@ -172,7 +175,7 @@ export function TurnAuditPanel({ sessionId }: { sessionId: string }) {
             </section>
 
             <section className="space-y-1.5">
-              <div className="px-1 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+              <div className="px-1 text-11 font-medium uppercase tracking-wider text-muted-foreground">
                 Decisions ({audit.decisions.length})
               </div>
               {audit.decisions.length === 0 && (
@@ -186,7 +189,7 @@ export function TurnAuditPanel({ sessionId }: { sessionId: string }) {
                   <GitBranch className="mt-0.5 h-3 w-3 shrink-0 text-primary" />
                   <div>
                     <div className="text-foreground">{decision.text}</div>
-                    <div className="text-[10px] text-muted-foreground">
+                    <div className="text-10 text-muted-foreground">
                       Turn {decision.turn}
                       {decision.why ? ` · ${decision.why}` : ''}
                     </div>

@@ -299,7 +299,7 @@ export function DoctorSection() {
               >
                 <Terminal className="h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)]" />
                 <span className="text-[var(--text-secondary)]">Requires app closed:</span>
-                <code className="font-mono text-[11px] text-[var(--text-primary)]">{cliCommand}</code>
+                <code className="font-mono text-11 text-[var(--text-primary)]">{cliCommand}</code>
                 <Button
                   type="button"
                   size="sm"
@@ -547,7 +547,7 @@ export function DoctorSection() {
                             <div className="flex flex-wrap items-center gap-2">
                               <span
                                 className={cn(
-                                  'inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-wide',
+                                  'inline-flex items-center rounded border px-1.5 py-0.5 font-mono text-10 font-semibold uppercase tracking-wide',
                                   SEVERITY_BADGE_CLASS[item.severity],
                                 )}
                               >
@@ -568,7 +568,7 @@ export function DoctorSection() {
                             ) : null}
                             {renderCheckFixActions(item)}
                           </div>
-                          <span className="shrink-0 font-mono text-[11px] text-[var(--text-tertiary)]">
+                          <span className="shrink-0 font-mono text-11 text-[var(--text-tertiary)]">
                             {item.durationMs}ms
                           </span>
                         </div>
@@ -640,7 +640,7 @@ export function DoctorSection() {
                     </span>
                     <span
                       className={cn(
-                        'rounded px-1.5 py-0.5 text-[10px] font-medium',
+                        'rounded px-1.5 py-0.5 text-10 font-medium',
                         snap.valid
                           ? 'bg-[var(--card-status-done)]/15 text-[var(--card-status-done)]'
                           : 'bg-[var(--card-status-error)]/15 text-[var(--card-status-error)]',
@@ -649,7 +649,7 @@ export function DoctorSection() {
                       {snap.valid ? 'valid' : 'corrupt'}
                     </span>
                   </div>
-                  <p className="truncate font-mono text-[11px] text-[var(--text-tertiary)]">
+                  <p className="truncate font-mono text-11 text-[var(--text-tertiary)]">
                     {snap.manifest?.createdAt ?? snap.stamp}
                   </p>
                 </div>
@@ -695,7 +695,7 @@ export function DoctorSection() {
           activePlan ? (
             <div className="space-y-3 text-xs text-[var(--text-secondary)]">
               <div className="flex items-center gap-2">
-                <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-[11px] text-[var(--text-primary)]">
+                <span className="rounded border border-[var(--border-subtle)] bg-[var(--bg-elevated)] px-2 py-0.5 font-mono text-11 text-[var(--text-primary)]">
                   {activePlan.fixId}
                 </span>
                 {activeFixMeta?.risk ? (
@@ -711,7 +711,7 @@ export function DoctorSection() {
                     This fix cannot run while Cindy desktop is open. Close the app and run in Terminal:
                   </p>
                   <div className="flex items-center justify-between gap-2 rounded bg-black/10 px-2.5 py-1.5 dark:bg-black/30">
-                    <code className="font-mono text-[11px]">
+                    <code className="font-mono text-11">
                       pnpm run doctor fix {activePlan.fixId}
                     </code>
                     <Button
@@ -745,7 +745,7 @@ export function DoctorSection() {
               {activePlan.touches.length > 0 ? (
                 <div>
                   <p className="mb-1 font-medium text-[var(--text-primary)]">Files touched</p>
-                  <ul className="space-y-0.5 font-mono text-[11px]">
+                  <ul className="space-y-0.5 font-mono text-11">
                     {activePlan.touches.map((filePath, i) => (
                       <li key={i} className="break-all">
                         {filePath}
@@ -758,7 +758,7 @@ export function DoctorSection() {
               {activeFixMeta && activeFixMeta.recheck.length > 0 ? (
                 <div>
                   <p className="mb-1 font-medium text-[var(--text-primary)]">Re-checks after apply</p>
-                  <p className="font-mono text-[11px]">{activeFixMeta.recheck.join(', ')}</p>
+                  <p className="font-mono text-11">{activeFixMeta.recheck.join(', ')}</p>
                 </div>
               ) : null}
             </div>

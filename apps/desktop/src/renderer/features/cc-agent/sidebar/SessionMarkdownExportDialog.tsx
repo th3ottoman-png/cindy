@@ -107,7 +107,7 @@ export function SessionMarkdownExportDialog({
         <AlertDialog.Content
           className={cn(
             'modal-panel fixed left-1/2 top-1/2 z-[10000] -translate-x-1/2 -translate-y-1/2',
-            'w-full max-w-[460px] p-5 rounded-lg border border-[var(--border-default)] shadow-lg',
+            'w-full max-w-[460px] p-5',
           )}
           style={{ WebkitAppRegion: 'no-drag' } as React.CSSProperties}
           onEscapeKeyDown={(e) => {

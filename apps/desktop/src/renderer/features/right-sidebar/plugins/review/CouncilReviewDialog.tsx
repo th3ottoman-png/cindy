@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
 import { Spinner } from '@/components/ui/spinner';
+import { Tip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 export interface CouncilReviewerOption {
@@ -186,15 +187,17 @@ export function CouncilReviewDialog({ open, sessionId, onOpenChange }: CouncilRe
                 {t('councilReview.subtitle')}
               </AlertDialog.Description>
             </div>
-            <button
-              type="button"
-              className="shrink-0 rounded-md p-1 text-[var(--text-tertiary)] hover:text-[var(--text-primary)] disabled:opacity-40"
-              onClick={() => onOpenChange(false)}
-              disabled={running}
-              aria-label={t('councilReview.close')}
-            >
-              <X size={14} />
-            </button>
+            <Tip text={t('councilReview.close')}>
+              <button
+                type="button"
+                className="shrink-0 rounded-md p-1 text-[var(--text-tertiary)] hover:text-[var(--text-primary)] disabled:opacity-40"
+                onClick={() => onOpenChange(false)}
+                disabled={running}
+                aria-label={t('councilReview.close')}
+              >
+                <X size={14} />
+              </button>
+            </Tip>
           </div>
 
           {phase === 'loading' && (
@@ -345,14 +348,16 @@ export function CouncilReviewDialog({ open, sessionId, onOpenChange }: CouncilRe
                               <pre className="min-w-0 flex-1 overflow-x-auto whitespace-pre-wrap break-words rounded bg-[var(--chat-input-bg)] p-1 text-10 text-[var(--text-primary)]">
                                 {finding.suggestion}
                               </pre>
-                              <button
-                                type="button"
-                                onClick={() => void copySuggestion(finding)}
-                                className="shrink-0 rounded p-1 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
-                                aria-label={t('councilReview.copySuggestion')}
-                              >
-                                {copiedId === finding.id ? <Check size={12} /> : <Copy size={12} />}
-                              </button>
+                              <Tip text={t('councilReview.copySuggestion')}>
+                                <button
+                                  type="button"
+                                  onClick={() => void copySuggestion(finding)}
+                                  className="shrink-0 rounded p-1 text-[var(--text-tertiary)] hover:text-[var(--text-primary)]"
+                                  aria-label={t('councilReview.copySuggestion')}
+                                >
+                                  {copiedId === finding.id ? <Check size={12} /> : <Copy size={12} />}
+                                </button>
+                              </Tip>
                             </div>
                           )}
                         </li>

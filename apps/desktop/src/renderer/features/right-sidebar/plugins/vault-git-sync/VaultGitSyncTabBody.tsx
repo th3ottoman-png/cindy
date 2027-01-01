@@ -19,6 +19,7 @@ import {
   FileText,
 } from 'lucide-react';
 import type { GitWorkspaceInspection } from '@cindy/maker-core/vault-git-sync';
+import { Tip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 export function VaultGitSyncTabBody() {
@@ -94,15 +95,17 @@ export function VaultGitSyncTabBody() {
           <FolderGit2 className="h-4 w-4 text-primary" />
           <span>Git Workspace ↔ Vault Sync</span>
         </div>
-        <button
-          type="button"
-          onClick={runInspection}
-          disabled={loading || syncing}
-          className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-          title="Refresh Git Workspace Status"
-        >
-          <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-        </button>
+        <Tip text="Refresh Git Workspace Status">
+          <button
+            type="button"
+            onClick={runInspection}
+            disabled={loading || syncing}
+            className="flex h-6 w-6 items-center justify-center rounded-md hover:bg-muted text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+            aria-label="Refresh Git Workspace Status"
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+          </button>
+        </Tip>
       </div>
 
       {/* Main Content Area */}
@@ -112,7 +115,7 @@ export function VaultGitSyncTabBody() {
             <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <div className="space-y-0.5">
               <div className="font-semibold">Inspection Notice</div>
-              <div className="text-[11px] leading-tight opacity-90">{errorMessage}</div>
+              <div className="text-11 leading-tight opacity-90">{errorMessage}</div>
             </div>
           </div>
         )}
@@ -124,7 +127,7 @@ export function VaultGitSyncTabBody() {
               <div className="font-semibold">
                 {successResult.created ? 'Created & Synced to Project Note!' : 'Appended Progress Log!'}
               </div>
-              <div className="text-[11px] font-mono leading-tight break-all">
+              <div className="text-11 font-mono leading-tight break-all">
                 {successResult.path}
               </div>
             </div>
@@ -142,14 +145,14 @@ export function VaultGitSyncTabBody() {
           <>
             {/* Target Note Banner */}
             <div className="rounded-md border border-border/50 bg-card p-2.5 space-y-1.5 shadow-sm">
-              <div className="flex items-center justify-between text-muted-foreground text-[11px]">
+              <div className="flex items-center justify-between text-muted-foreground text-11">
                 <span className="flex items-center gap-1">
                   <FileText className="h-3 w-3" />
                   Target Project Note
                 </span>
                 <span
                   className={cn(
-                    'px-1.5 py-0.2 rounded text-[10px] font-medium uppercase tracking-wider',
+                    'px-1.5 py-0.2 rounded text-10 font-medium uppercase tracking-wider',
                     matchType === 'exact' && 'bg-emerald-500/20 text-emerald-600 dark:text-emerald-400',
                     matchType === 'heuristic' && 'bg-amber-500/20 text-amber-600 dark:text-amber-400',
                     matchType === 'default' && 'bg-muted text-muted-foreground',
@@ -158,7 +161,7 @@ export function VaultGitSyncTabBody() {
                   {matchType} match
                 </span>
               </div>
-              <div className="font-mono text-[11px] font-semibold text-foreground break-all bg-muted/30 px-2 py-1 rounded">
+              <div className="font-mono text-11 font-semibold text-foreground break-all bg-muted/30 px-2 py-1 rounded">
                 {targetNotePath || `memory/Project — ${inspection.projectName}.md`}
               </div>
             </div>
@@ -167,14 +170,14 @@ export function VaultGitSyncTabBody() {
             <div className="rounded-md border border-border/50 bg-card p-2.5 space-y-2 shadow-sm">
               <div className="flex items-center justify-between">
                 <span className="font-medium text-foreground">{inspection.projectName}</span>
-                <span className="flex items-center gap-1 font-mono text-[11px] text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
+                <span className="flex items-center gap-1 font-mono text-11 text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                   <GitBranch className="h-3 w-3" />
                   {inspection.branch || 'HEAD'}
                 </span>
               </div>
 
               {/* Working Tree Status */}
-              <div className="flex items-center justify-between pt-1 border-t border-border/30 text-[11px]">
+              <div className="flex items-center justify-between pt-1 border-t border-border/30 text-11">
                 <span className="text-muted-foreground">Working tree:</span>
                 {inspection.totalDirty === 0 ? (
                   <span className="text-emerald-600 dark:text-emerald-400 font-medium flex items-center gap-1">
@@ -196,7 +199,7 @@ export function VaultGitSyncTabBody() {
 
             {/* Recent Commits */}
             <div className="space-y-1.5">
-              <div className="flex items-center justify-between text-muted-foreground text-[11px]">
+              <div className="flex items-center justify-between text-muted-foreground text-11">
                 <span className="flex items-center gap-1 font-medium">
                   <GitCommit className="h-3 w-3" />
                   Recent Commits ({inspection.recentCommits.length})
@@ -208,7 +211,7 @@ export function VaultGitSyncTabBody() {
                   <div className="py-2 text-center text-muted-foreground italic">No commits recorded</div>
                 ) : (
                   inspection.recentCommits.map((c) => (
-                    <div key={c.hash} className="flex items-start gap-1.5 text-[11px] leading-snug">
+                    <div key={c.hash} className="flex items-start gap-1.5 text-11 leading-snug">
                       <span className="font-mono text-primary shrink-0 select-all font-semibold">
                         {c.hash}
                       </span>
@@ -221,7 +224,7 @@ export function VaultGitSyncTabBody() {
 
             {/* Milestone / Summary Input */}
             <div className="space-y-1.5 pt-1">
-              <label htmlFor="vault-git-summary-input" className="text-[11px] font-medium text-muted-foreground">
+              <label htmlFor="vault-git-summary-input" className="text-11 font-medium text-muted-foreground">
                 Progress Milestone Summary (Optional)
               </label>
               <textarea

@@ -38,7 +38,7 @@ export function RuleLearnerChipView({
       aria-label={`Rule learner suggestion: ${detection.suggestedTitle}`}
       className="mt-1 flex w-full flex-wrap items-center gap-1.5 px-1 text-12 text-[var(--text-secondary)]"
     >
-      <span aria-hidden="true" className="shrink-0 text-amber-500 font-bold">
+      <span aria-hidden="true" className="shrink-0 text-amber-500 font-semibold">
         💡
       </span>
       <span className="truncate font-medium text-[var(--text-primary)]">

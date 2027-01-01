@@ -32,7 +32,7 @@ describe('ChatInput 的入口门控与调用路由', () => {
       '!sessionId || !vendorKey || remoteHostId || !sessionAgentSwitchSupported',
     );
     expect(source).toMatch(
-      /!unifiedPanelActive &&\s*\n\s*sessionId &&\s*\n\s*vendorKey &&\s*\n\s*!remoteHostId &&\s*\n\s*sessionAgentSwitchSupported/,
+      /!unifiedPanelActive &&\s*\n\s*!hermesHarnessSelected &&\s*\n\s*sessionId &&\s*\n\s*vendorKey &&\s*\n\s*!remoteHostId &&\s*\n\s*sessionAgentSwitchSupported/,
     );
     expect(source).toContain('hostCcCaps.capabilities?.supportsSessionAgentSwitch === true');
     expect(source).toContain('hostCcCaps.capabilities.supportsSessionAgentSwitchCas === true');
