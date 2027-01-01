@@ -6427,6 +6427,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     runtimes: {
       list: (): Promise<{ runtimes: import('@cindy/maker-core/runtime-status').RuntimeStatus[] }> =>
         ipcRenderer.invoke('maker:runtimes:list'),
+      updateHermes: (): Promise<import('../main/maker-ipc/runtimes').HermesUpdateResult> =>
+        ipcRenderer.invoke('maker:runtimes:update-hermes'),
     },
     extPlugins: {
       list: (): Promise<import('../main/maker-ipc/extensionPlugins').ExtensionPluginListView> =>

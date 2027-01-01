@@ -5656,6 +5656,7 @@ interface ElectronAPI {
     runtimes: {
       /** ROADMAP 12.5: read-only status of the agent CLIs (path, version, pin match). */
       list: () => Promise<{ runtimes: import('@cindy/maker-core/runtime-status').RuntimeStatus[] }>;
+      updateHermes: () => Promise<import('../main/maker-ipc/runtimes').HermesUpdateResult>;
     };
     extPlugins: {
       /** ROADMAP 4.2b: local extension plugins (~/.cindy-harness/plugins) with their load state. */

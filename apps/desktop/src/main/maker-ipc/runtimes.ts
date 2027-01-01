@@ -117,10 +117,58 @@ export function createDesktopRuntimesDeps(): RuntimesDeps {
   };
 }
 
+export interface HermesUpdateResult {
+  ok: boolean;
+  version: string | null;
+  output?: string;
+  error?: string;
+}
+
 export interface RuntimesHandlerDeps {
   assertTrusted(event: unknown): void;
   /** Injected so tests need no real binary; production uses createDesktopRuntimesDeps(). */
   runtimes?: RuntimesDeps;
+  /** Injected for testing `hermes update`. */
+  updateHermes?: () => Promise<HermesUpdateResult>;
+}
+
+function runHermesUpdate(runtimes: RuntimesDeps): Promise<HermesUpdateResult> {
+  const binaryPath = runtimes.resolvePath('hermes');
+  if (!binaryPath) {
+    return Promise.resolve({ ok: false, version: null, error: 'Hermes binary not found on PATH.' });
+  }
+  const hermesHome = resolveHermesHome();
+  return new Promise((resolve) => {
+    execFile(
+      binaryPath,
+      ['update'],
+      {
+        encoding: 'utf8',
+        timeout: 120_000,
+        maxBuffer: 1024 * 1024,
+        windowsHide: true,
+        env: { ...process.env, HERMES_HOME: hermesHome },
+      },
+      async (error, stdout, stderr) => {
+        const probe = await runtimes.probeVersion('hermes', binaryPath);
+        const output = [stdout, stderr].filter(Boolean).join('\n').trim();
+        if (error) {
+          resolve({
+            ok: false,
+            version: probe.version,
+            ...(output ? { output } : {}),
+            error: error.message,
+          });
+          return;
+        }
+        resolve({
+          ok: true,
+          version: probe.version,
+          ...(output ? { output } : {}),
+        });
+      },
+    );
+  });
 }
 
 export function registerRuntimesHandlers(registry: IpcHandlerRegistry, deps: RuntimesHandlerDeps): void {
@@ -128,5 +176,9 @@ export function registerRuntimesHandlers(registry: IpcHandlerRegistry, deps: Run
   registry.handle(MAKER_INVOKE.RUNTIMES_LIST, async (event) => {
     deps.assertTrusted(event);
     return { runtimes: await collectRuntimeStatuses(runtimes) };
+  });
+  registry.handle(MAKER_INVOKE.RUNTIMES_UPDATE_HERMES, async (event): Promise<HermesUpdateResult> => {
+    deps.assertTrusted(event);
+    return deps.updateHermes ? deps.updateHermes() : runHermesUpdate(runtimes);
   });
 }

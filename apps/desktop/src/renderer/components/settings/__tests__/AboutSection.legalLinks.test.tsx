@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { LEGAL_LINKS } from '../../../../shared/legalLinks';
@@ -45,27 +45,10 @@ describe('AboutSection legal links', () => {
 
   afterEach(() => cleanup());
 
-  // The old source checks never clicked a link or observed browser failures.
-  // Reuse this component harness to verify the existing social actions.
-  it('opens the displayed social destinations in community-first order', async () => {
+  // Connect with Cindy social links panel was removed by owner request.
+  it('does not render the Connect with Cindy social links panel', () => {
     render(<AboutSection />);
-    const panel = screen.getByRole('heading', { name: 'settings.about.social.title' }).parentElement!;
-    const buttons = within(panel).getAllByRole('button');
-    const destinations = ['https://discord.gg/V4yKguac7K', 'https://x.com/making_cindy', 'https://xhslink.com/m/XmfveHjLlL'];
-    expect(buttons.map(button => button.title)).toEqual(destinations);
-    for (const [index, button] of buttons.entries()) {
-      fireEvent.click(button);
-      await waitFor(() => expect(openExternal).toHaveBeenNthCalledWith(index + 1, destinations[index]));
-    }
-    expect(toast.error).not.toHaveBeenCalled();
-  });
-
-  it.each(['rejected', 'unsuccessful'])('shows the social failure message for a %s browser action', async mode => {
-    if (mode === 'rejected') openExternal.mockRejectedValueOnce(new Error('Browser unavailable'));
-    else openExternal.mockResolvedValueOnce({ success: false });
-    render(<AboutSection />);
-    fireEvent.click(screen.getByTitle('https://discord.gg/V4yKguac7K'));
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('settings.about.social.openFailed'));
+    expect(screen.queryByRole('heading', { name: 'settings.about.social.title' })).toBeNull();
   });
 
   it('renders both legal documents and opens the region-selected URLs externally', async () => {
