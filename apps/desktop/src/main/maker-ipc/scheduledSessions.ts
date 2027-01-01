@@ -342,7 +342,7 @@ export class ScheduledSessionsHost {
 
       // 5. Run turn: listen for text and wait for done
       let assistantText = '';
-      let unsubTurn: (() => void) | null = null;
+      let unsubTurn = (): void => {};
       const turnPromise = new Promise<string>((resolve, reject) => {
         let settled = false;
         const unsub = session.onEvent((ev) => {
@@ -408,7 +408,7 @@ export class ScheduledSessionsHost {
         }
         return record;
       } catch (err) {
-        unsubTurn?.();
+        unsubTurn();
         const error = err instanceof Error ? err.message : String(err);
         const record: ScheduleRunRecord = {
           status: 'error',
