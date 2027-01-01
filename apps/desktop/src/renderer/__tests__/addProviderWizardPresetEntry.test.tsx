@@ -1833,7 +1833,8 @@ describe('Alibaba speech recommendations follow the actual endpoint', () => {
     ['https://work-unit.cn-beijing.maas.aliyuncs.com/compatible-mode/v1', 'cosyvoice-v3-flash'],
     ['https://ws-test.ap-southeast-1.maas.aliyuncs.com/api/v1', 'qwen-audio-3.0-tts-flash'],
     ['https://token-plan.cn-beijing.maas.aliyuncs.com/compatible-mode/v1', 'qwen-audio-3.0-tts-plus'],
-    ['https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1', null],
+    ['https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1', 'qwen-audio-3.0-tts-plus'],
+    ['https://token-plan.maas.qwencloudapi.com/compatible-mode/v1', 'qwen-audio-3.0-tts-plus'],
     ['https://dashscope-us.aliyuncs.com/compatible-mode/v1', null],
   ] as const;
   const publicUrl = 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1';
