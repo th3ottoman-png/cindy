@@ -1111,7 +1111,13 @@ export function CreateWorkerPopover({
                     ? undefined
                     : (target) => {
                         onClose();
-                        navigate(providersSettingsPath(target));
+                        if (target?.hermes) {
+                          navigate('/settings?tab=general&section=settings-hermes');
+                          return;
+                        }
+                        navigate(
+                          providersSettingsPath(target?.shareId ? { shareId: target.shareId } : undefined),
+                        );
                       }
                 }
                 modelMemory={modelMemory}

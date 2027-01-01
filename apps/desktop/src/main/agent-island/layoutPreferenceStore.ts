@@ -127,10 +127,12 @@ function readSettings(): AgentIslandLayoutSettings {
       error: error instanceof Error ? error.message : String(error),
       path: file,
     });
-    try {
-      fs.unlinkSync(file);
-    } catch {
-      // no-op
+    if (error instanceof SyntaxError) {
+      try {
+        fs.unlinkSync(file);
+      } catch {
+        // no-op
+      }
     }
   }
   cached = { ...DEFAULTS };

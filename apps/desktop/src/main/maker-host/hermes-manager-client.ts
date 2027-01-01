@@ -42,6 +42,8 @@ import {
   type HermesMcpServerConfig,
 } from '@cindy/maker-hermes-manager';
 
+import { parseHermesDotEnv } from '@cindy/maker-core/hermes-provider-env';
+
 import { desktopMakerLogger } from './logger-adapter.js';
 import { createDaemonLogForwarder } from './daemon-log-forward.js';
 
@@ -180,6 +182,21 @@ export function resolveHermesHome(): string {
     );
   }
   return home;
+}
+
+/**
+ * The env that `keyEnv` names in providers.yaml resolve against: process.env plus the Hermes
+ * home's `.env`, where the owner's keys live. Everything that talks to a providers.yaml
+ * endpoint (model list, chat turns, routed helper tasks) must use this one, or the picker
+ * lists models a chat cannot run. Re-read per call, so a new key needs no restart.
+ */
+export function hermesRouteEnv(): Record<string, string | undefined> {
+  try {
+    const body = fs.readFileSync(path.join(resolveHermesHome(), '.env'), 'utf8');
+    return { ...process.env, ...parseHermesDotEnv(body) };
+  } catch {
+    return process.env;
+  }
 }
 
 /**

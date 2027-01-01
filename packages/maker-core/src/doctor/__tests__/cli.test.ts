@@ -70,6 +70,12 @@ async function setupCliSandbox(options: { includePi?: boolean; hermesVersion?: s
     { encoding: 'utf8', mode: 0o755 },
   );
 
+  // The sandbox has its own process list: the owner's running Cindy must not reach these checks.
+  await fs.writeFile(path.join(binDir, 'ps'), "#!/bin/sh\necho '    1     0 /sbin/launchd'\n", {
+    encoding: 'utf8',
+    mode: 0o755,
+  });
+
   if (options.includePi) {
     const piBin = path.join(fakeRepo, 'apps', 'pi-bin', `${process.platform}-${process.arch}`, 'pi');
     await fs.mkdir(path.dirname(piBin), { recursive: true });
@@ -125,7 +131,7 @@ describe('scripts/cindy-doctor.mjs CLI (ROADMAP 14.2)', () => {
     const byId = new Map(report.results.map((r: { id: string; severity: string; summary: string }) => [r.id, r]));
     expect(byId.get('runtime.hermes.pin')).toMatchObject({
       severity: 'warn',
-      summary: 'Hermes 0.23.0 installed, pin is 0.22.7',
+      summary: 'Hermes 0.23.0 installed, pin is 1.1.2',
     });
     expect(byId.get('runtime.pi.present')).toMatchObject({
       severity: 'ok',

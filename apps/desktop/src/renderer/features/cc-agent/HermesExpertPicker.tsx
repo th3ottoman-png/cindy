@@ -171,7 +171,13 @@ export function HermesExpertPicker({ activeVendor = 'hermes', onSelectModel, pro
     let alive = true;
     void experts.list().then((list) => { if (alive) setEntries(list); }).catch(() => undefined);
     void experts.getPending().then((slug) => { if (alive) setPending(slug); }).catch(() => undefined);
-    const offList = experts.onChanged((list) => setEntries(list));
+    const offList = experts.onChanged((list) => {
+      if (Array.isArray(list)) {
+        if (alive) setEntries(list);
+      } else {
+        void experts.list().then((fresh) => { if (alive) setEntries(fresh); }).catch(() => undefined);
+      }
+    });
     const offSession = experts.onSessionEvent((event) => {
       if (event.type === 'pending') setPending(event.slug);
     });

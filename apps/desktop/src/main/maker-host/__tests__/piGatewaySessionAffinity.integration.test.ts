@@ -12,7 +12,11 @@ import type { AgentDeps, AgentSessionHandle } from '../../../../../../packages/m
 import type { Logger } from '../../../../../../packages/maker-core/src/interfaces/logger.js';
 
 vi.mock('../model-discovery/xai.js', () => ({ discardXaiModelsDiskCache: vi.fn(async () => {}) }));
-vi.mock('../grok-oauth-login.js', () => ({ hasGrokOAuthLogin: () => false }));
+vi.mock('../grok-oauth-login.js', () => ({
+  hasGrokOAuthLogin: () => false,
+  getGrokAccessToken: () => null,
+  peekGrokAccessToken: () => null,
+}));
 vi.mock('../anthropic-compat-proxy-host.js', () => ({ getClaudeEndpoint: () => undefined }));
 vi.mock('../../logger.js', () => ({ createLogger: () => ({ trace() {}, debug() {}, info() {}, warn() {}, error() {} }) }));
 import { resolvePiCindyGatewayModelSpec } from '../pi-host.js';

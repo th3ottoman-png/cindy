@@ -237,8 +237,8 @@ const EXEMPTIONS: Exemption[] = [
   {
     file: 'src/renderer/components/chat/MarkdownDiffBlock.tsx',
     rule: 'arb-size',
-    reason: '紧凑代码字号派生值',
-    signatures: [{ match: 'text-[length:calc(var(--app-code-font-size)_-_1px)]', expected: 1 }],
+    reason: '紧凑代码字号派生值（unified + split 双视图各一处）',
+    signatures: [{ match: 'text-[length:calc(var(--app-code-font-size)_-_1px)]', expected: 2 }],
   },
   {
     file: 'src/renderer/components/chat/MarkdownMermaidBlock.tsx',

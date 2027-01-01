@@ -30,6 +30,7 @@ import {
   Bot,
   ChevronDown,
   ChevronRight,
+  EyeOff,
   MessageCircle,
   ShieldAlert,
   SlidersHorizontal,
@@ -200,6 +201,33 @@ const RECOMMENDED_FILTERS: readonly PluginPresentationFilter[] = [
 const MAX_VISIBLE_INSTALLED_PLUGINS = 8;
 /** 折叠入口只预览前三个隐藏插件，避免头像堆叠反过来抢占操作文案。 */
 const MAX_COLLAPSED_INSTALLED_PLUGIN_PREVIEWS = 3;
+const ENGLISH_ONLY_RECOMMENDED_KEY = 'cindy.plugins.englishOnlyRecommended';
+const HIDDEN_RECOMMENDED_IDS_KEY = 'cindy.plugins.hiddenRecommendedIds';
+const CJK_SCRIPT_RE = /\p{Script=Han}/u;
+
+function hasCjkText(text: string): boolean {
+  return CJK_SCRIPT_RE.test(text);
+}
+
+function readEnglishOnlyRecommended(): boolean {
+  try {
+    const raw = window.localStorage.getItem(ENGLISH_ONLY_RECOMMENDED_KEY);
+    return raw === null ? true : raw === 'true';
+  } catch {
+    return true;
+  }
+}
+
+function readHiddenRecommendedIds(): string[] {
+  try {
+    const raw = window.localStorage.getItem(HIDDEN_RECOMMENDED_IDS_KEY);
+    if (!raw) return [];
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === 'string') : [];
+  } catch {
+    return [];
+  }
+}
 
 /**
  * 本期隐藏「我的发布」二级 tab，避免与「已安装」争抢顶层布局。
@@ -746,6 +774,40 @@ function LocalGhostPluginPage({
     [marketSnapshot?.customSourceNames],
   );
   const [addMarketplaceOpen, setAddMarketplaceOpen] = useState(false);
+  const [englishOnlyRecommended, setEnglishOnlyRecommended] = useState<boolean>(readEnglishOnlyRecommended);
+  const [hiddenRecommendedIds, setHiddenRecommendedIds] = useState<string[]>(readHiddenRecommendedIds);
+  const hiddenRecommendedSet = useMemo(() => new Set(hiddenRecommendedIds), [hiddenRecommendedIds]);
+  const toggleEnglishOnlyRecommended = useCallback(() => {
+    setEnglishOnlyRecommended((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(ENGLISH_ONLY_RECOMMENDED_KEY, String(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+  const hideRecommendedItem = useCallback((pluginId: string) => {
+    setHiddenRecommendedIds((prev) => {
+      if (prev.includes(pluginId)) return prev;
+      const next = [...prev, pluginId];
+      try {
+        window.localStorage.setItem(HIDDEN_RECOMMENDED_IDS_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
+  const clearHiddenRecommended = useCallback(() => {
+    setHiddenRecommendedIds([]);
+    try {
+      window.localStorage.removeItem(HIDDEN_RECOMMENDED_IDS_KEY);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
   const allInstalledItems = useMemo<PresentedGhostPluginItem[]>(
     () =>
       ghosts
@@ -787,11 +849,15 @@ function LocalGhostPluginPage({
         return false;
       }
       if (!showEnterprise && pluginPresentationOrigin(item) === 'organization') return false;
+      if (hiddenRecommendedSet.has(item.pluginId)) return false;
+      if (englishOnlyRecommended && hasCjkText(`${item.name} ${item.description ?? ''}`)) {
+        return false;
+      }
       return `${item.name} ${item.description ?? ''} ${item.ghostId} ${item.author ?? ''}`
         .toLocaleLowerCase()
         .includes(normalizedQuery);
     });
-  }, [marketItems, query, showEnterprise]);
+  }, [englishOnlyRecommended, hiddenRecommendedSet, marketItems, query, showEnterprise]);
   const recommendedFilters = useMemo(
     () =>
       RECOMMENDED_FILTERS.filter((filter) => {
@@ -1974,6 +2040,8 @@ function LocalGhostPluginPage({
 
             {availableMarketItems.length > 0 ||
             searchedAvailableMarketItems.length > 0 ||
+            hiddenRecommendedIds.length > 0 ||
+            englishOnlyRecommended ||
             marketSnapshot?.unavailableReason ||
             marketSnapshot?.organizationAccessError ||
             marketSnapshot?.unavailableCustomSourceNames.length ? (
@@ -1983,7 +2051,30 @@ function LocalGhostPluginPage({
                   <h2 className="shrink-0 whitespace-nowrap text-20 font-medium text-[var(--text-primary)]">
                     {t('settings.ghosts.page.recommendedSection')}
                   </h2>
-                  <SegmentedControl
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={toggleEnglishOnlyRecommended}
+                      aria-pressed={englishOnlyRecommended}
+                      className={cn(
+                        'h-8 rounded-full border px-3 text-12 transition-colors',
+                        englishOnlyRecommended
+                          ? 'border-[var(--text-tertiary)] bg-[var(--surface-chip)] text-[var(--text-primary)]'
+                          : 'border-[var(--border-default)] text-[var(--text-secondary)] hover:text-[var(--text-primary)]',
+                      )}
+                    >
+                      English only
+                    </button>
+                    {hiddenRecommendedIds.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={clearHiddenRecommended}
+                        className="h-8 rounded-full border border-[var(--border-default)] px-3 text-12 text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                      >
+                        Show {hiddenRecommendedIds.length} hidden
+                      </button>
+                    ) : null}
+                    <SegmentedControl
                     className="plugin-catalog-filters"
                     role="radiogroup"
                     aria-label={t('settings.ghosts.page.filtersAria')}
@@ -2013,6 +2104,7 @@ function LocalGhostPluginPage({
                       };
                     })}
                   />
+                  </div>
                 </div>
 
                 <p className="mb-3 text-12 leading-5 text-[var(--text-tertiary)]">
@@ -2075,6 +2167,7 @@ function LocalGhostPluginPage({
                                     ? () => void handleInstallMarketItem(item.pluginId)
                                     : undefined
                                 }
+                                onHide={() => hideRecommendedItem(item.pluginId)}
                                 onIconLoadError={handleMarketIconLoadError}
                               />
                             ))}
@@ -2096,6 +2189,7 @@ function LocalGhostPluginPage({
                               ? () => void handleInstallMarketItem(item.pluginId)
                               : undefined
                           }
+                          onHide={() => hideRecommendedItem(item.pluginId)}
                           onIconLoadError={handleMarketIconLoadError}
                         />
                       ))}
@@ -2184,6 +2278,7 @@ export function MarketPluginCard({
   pending = false,
   onSelect,
   onInstall,
+  onHide,
   onIconLoadError,
 }: {
   item: PluginMarketItem;
@@ -2193,6 +2288,7 @@ export function MarketPluginCard({
   onSelect: () => void;
   /** 卡片直接安装；卡片正文、右侧空白与右上角箭头都进入详情。 */
   onInstall?: () => void;
+  onHide?: () => void;
   onIconLoadError: () => void;
 }) {
   const { t } = useTranslation();
@@ -2255,7 +2351,23 @@ export function MarketPluginCard({
           </span>
         </span>
       </button>
-      <div className="relative flex min-h-[76px] min-w-8 shrink-0 flex-col items-end justify-end self-stretch">
+      <div className="relative flex min-h-[76px] min-w-8 shrink-0 flex-col items-end justify-between self-stretch">
+        {onHide ? (
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onHide();
+            }}
+            aria-label={`Hide ${item.name}`}
+            title={`Hide ${item.name}`}
+            className="rounded p-1 text-[var(--text-tertiary)] opacity-0 transition-opacity hover:bg-[var(--surface-chip)] hover:text-[var(--text-primary)] group-hover:opacity-100 focus-visible:opacity-100"
+          >
+            <EyeOff size={13} />
+          </button>
+        ) : (
+          <span />
+        )}
         <button
           type="button"
           onClick={onSelect}

@@ -414,67 +414,77 @@ describe('HermesManager socket integration (fake hermes)', () => {
   const flagOf = (argv: string[], name: string): string | undefined =>
     argv.includes(name) ? argv[argv.indexOf(name) + 1] : undefined;
 
-  // Real Hermes 0.22.5 rejects a resume whose -m/--provider differ from the
-  // session's launch ("use /model after resuming to switch"; live-checked
-  // 2026-10-30), so the daemon replays the launch flags and switches with /model.
-  it('query/setModel switches a resumed session with /model, never with a changed -m (full access)', async () => {
+  const freshReasonOf = async (h: Harness, sessionId: string): Promise<string | undefined> =>
+    ((await h.client.request(METHODS.QUERY_FRESH_REASON, { sessionId }, { timeoutMs: 5_000 })) as {
+      reason?: string;
+    }).reason;
+
+  // Hermes 1.1.2 answered `/model hy4` by moving the session to another provider and then
+  // refused the next resume (probed 2026-12-30), so a model change never resumes.
+  it.each(['bypassPermissions', 'default'] as const)(
+    'query/setModel starts a fresh Hermes session on the picked model, never /model (%s)',
+    async (permissionMode) => {
+      const h = current!;
+      const sessionId = `sm-${permissionMode}`;
+      await h.client.request(METHODS.QUERY_START, { sessionId, cwd: h.dir, permissionMode }, { timeoutMs: 5_000 });
+      await runTurnLog(h, sessionId, 1);
+      expect(await freshReasonOf(h, sessionId)).toBeUndefined();
+
+      await h.client.request(METHODS.QUERY_SET_MODEL, { sessionId, model: 'override/model-x' }, { timeoutMs: 5_000 });
+      expect(await freshReasonOf(h, sessionId)).toBe('model-changed');
+      const second = await runTurnLog(h, sessionId, 2);
+      expect(second.map((r) => r.text)).toEqual(['turn 2']);
+      expect(second[0].argv).not.toContain('--resume');
+      expect(flagOf(second[0].argv, '-m')).toBe('override/model-x');
+
+      const same = await runTurnLog(h, sessionId, 3);
+      expect(same[0].argv).toContain('--resume');
+      expect(flagOf(same[0].argv, '-m')).toBe('override/model-x');
+
+      // Cindy's 'hermes-default' sentinel arrives as '': back to the home default.
+      await h.client.request(METHODS.QUERY_SET_MODEL, { sessionId, model: '' }, { timeoutMs: 5_000 });
+      const cleared = await runTurnLog(h, sessionId, 4);
+      expect(cleared.map((r) => r.text)).toEqual(['turn 4']);
+      expect(cleared[0].argv).not.toContain('--resume');
+      expect(flagOf(cleared[0].argv, '-m')).toBe(
+        permissionMode === 'default' ? 'fake/default-model' : undefined,
+      );
+    },
+    30_000,
+  );
+
+  it('a changed home default reaches chats that follow it', async () => {
     const h = current!;
     await h.client.request(METHODS.QUERY_START, {
-      sessionId: 'sm-yolo',
+      sessionId: 'home-follow',
       cwd: h.dir,
       permissionMode: 'bypassPermissions',
     }, { timeoutMs: 5_000 });
-
-    const first = await runTurnLog(h, 'sm-yolo', 1);
-    expect(first).toHaveLength(1);
-    expect(first[0].argv).toContain('--yolo');
-    expect(first[0].argv).not.toContain('-m');
-
-    await h.client.request(METHODS.QUERY_SET_MODEL, { sessionId: 'sm-yolo', model: 'override/model-x' }, { timeoutMs: 5_000 });
-    const second = await runTurnLog(h, 'sm-yolo', 2);
-    expect(second.map((r) => r.text)).toEqual(['/model override/model-x', 'turn 2']);
-    for (const r of second) {
-      expect(r.argv).toContain('--resume');
-      expect(r.argv).not.toContain('-m');
-    }
-    // The override changes the session only; the home config.yaml stays untouched.
-    expect(fs.readFileSync(path.join(h.dir, 'home', 'config.yaml'), 'utf8')).toContain('default: fake/default-model');
-
-    // Same model again: no switch.
-    const same = await runTurnLog(h, 'sm-yolo', 3);
-    expect(same.map((r) => r.text)).toEqual(['turn 3']);
-
-    // Cindy's 'hermes-default' sentinel arrives as '': switch back to the home default.
-    await h.client.request(METHODS.QUERY_SET_MODEL, { sessionId: 'sm-yolo', model: '' }, { timeoutMs: 5_000 });
-    const cleared = await runTurnLog(h, 'sm-yolo', 4);
-    expect(cleared.map((r) => r.text)).toEqual(['/model fake/default-model', 'turn 4']);
-    for (const r of cleared) expect(r.argv).not.toContain('-m');
+    await runTurnLog(h, 'home-follow', 1);
+    await h.client.request(METHODS.CONFIG_SET_DEFAULT_ROUTE, {
+      model: 'new/default', provider: 'custom', baseUrl: 'https://api.example/v1', keyEnv: 'EXAMPLE_API_KEY',
+    }, { timeoutMs: 5_000 });
+    expect(await freshReasonOf(h, 'home-follow')).toBe('model-changed');
+    const second = await runTurnLog(h, 'home-follow', 2);
+    expect(second[0].argv).not.toContain('--resume');
   }, 30_000);
 
-  it('query/setModel in safe mode replays the launch route on resume and switches with /model', async () => {
+  it('passes the key to the CLI but never writes or lists it, and notices a new key', async () => {
     const h = current!;
-    await h.client.request(METHODS.QUERY_START, {
-      sessionId: 'sm-safe',
-      cwd: h.dir,
-      permissionMode: 'default',
-    }, { timeoutMs: 5_000 });
+    const start = (apiKey: string) =>
+      h.client.request(METHODS.QUERY_START, {
+        sessionId: 'keyed', cwd: h.dir, permissionMode: 'bypassPermissions',
+        model: 'hy4-flash', provider: 'custom', baseUrl: 'https://api.example/v1', apiKey,
+      }, { timeoutMs: 5_000 });
+    await start('sk-secret-one');
+    const first = await runTurnLog(h, 'keyed', 1);
+    expect(flagOf(first[0].argv, '--api-key')).toBe('sk-secret-one');
+    expect(fs.readFileSync(h.registryFile, 'utf8')).not.toContain('sk-secret-one');
+    const list = await h.client.request(METHODS.SESSION_LIST, {}, { timeoutMs: 5_000 });
+    expect(JSON.stringify(list)).not.toContain('sk-secret-one');
 
-    const first = await runTurnLog(h, 'sm-safe', 1);
-    expect(flagOf(first[0].argv, '-m')).toBe('fake/default-model');
-    expect(flagOf(first[0].argv, '--provider')).toBe('fake-provider');
-
-    await h.client.request(METHODS.QUERY_SET_MODEL, { sessionId: 'sm-safe', model: 'override/model-y' }, { timeoutMs: 5_000 });
-    const second = await runTurnLog(h, 'sm-safe', 2);
-    expect(second.map((r) => r.text)).toEqual(['/model override/model-y', 'turn 2']);
-    for (const r of second) {
-      expect(flagOf(r.argv, '-m')).toBe('fake/default-model');
-      expect(flagOf(r.argv, '--provider')).toBe('fake-provider');
-    }
-
-    await h.client.request(METHODS.QUERY_SET_MODEL, { sessionId: 'sm-safe', model: '' }, { timeoutMs: 5_000 });
-    const third = await runTurnLog(h, 'sm-safe', 3);
-    expect(third.map((r) => r.text)).toEqual(['/model fake/default-model', 'turn 3']);
-    for (const r of third) expect(flagOf(r.argv, '-m')).toBe('fake/default-model');
+    await start('sk-secret-two');
+    expect(await freshReasonOf(h, 'keyed')).toBe('model-changed');
   }, 30_000);
 
   it('query/setModel with a changed provider starts a fresh Hermes session on the new provider', async () => {
@@ -560,28 +570,6 @@ describe('HermesManager socket integration (fake hermes)', () => {
       delete process.env.FAKE_BEHAVIOR;
       delete process.env.FAKE_SESSION_STORE;
     }
-  }, 30_000);
-
-  it('query/setModel ends the turn with an error when the /model switch fails, without running the turn', async () => {
-    const h = current!;
-    await h.client.request(METHODS.QUERY_START, {
-      sessionId: 'sm-fail',
-      cwd: h.dir,
-      permissionMode: 'bypassPermissions',
-    }, { timeoutMs: 5_000 });
-    await runTurnLog(h, 'sm-fail', 1);
-    await h.client.request(METHODS.QUERY_SET_MODEL, { sessionId: 'sm-fail', model: 'override/bad' }, { timeoutMs: 5_000 });
-
-    process.env.FAKE_BEHAVIOR = 'fail';
-    let turn: Invocation[];
-    try {
-      turn = await runTurnLog(h, 'sm-fail', 2);
-    } finally {
-      delete process.env.FAKE_BEHAVIOR;
-    }
-    expect(turn.map((r) => r.text)).toEqual(['/model override/bad']);
-    const closed = h.collector.closedEvents().filter((c) => c.sessionId === 'sm-fail');
-    expect(closed[closed.length - 1].reason).toBe('error');
   }, 30_000);
 
   it('query/setModel rejects an unknown session and a missing model', async () => {
@@ -1040,26 +1028,26 @@ describe('HermesManager socket integration (fake hermes)', () => {
 
     expect(status).toEqual({
       installedVersion: '0.22.6',
-      pinnedVersion: '0.22.7',
+      pinnedVersion: '1.1.2',
       matches: false,
     });
     expect(h.warnings).toHaveLength(1);
     expect(h.warnings[0].msg).toBe('Hermes CLI version mismatch');
     expect(h.warnings[0].ctx).toEqual({
       installedVersion: '0.22.6',
-      pinnedVersion: '0.22.7',
+      pinnedVersion: '1.1.2',
     });
   });
 
   it('does not warn on status when the installed Hermes version matches the pin', async () => {
     const h = current!;
-    process.env.FAKE_VERSION = '0.22.7';
+    process.env.FAKE_VERSION = '1.1.2';
 
     const status = await h.client.request(METHODS.CONFIG_STATUS, {}, { timeoutMs: 5_000 });
 
     expect(status).toEqual({
-      installedVersion: '0.22.7',
-      pinnedVersion: '0.22.7',
+      installedVersion: '1.1.2',
+      pinnedVersion: '1.1.2',
       matches: true,
     });
     expect(h.warnings).toHaveLength(0);
@@ -1073,7 +1061,7 @@ describe('HermesManager socket integration (fake hermes)', () => {
 
     expect(status).toEqual({
       installedVersion: null,
-      pinnedVersion: '0.22.7',
+      pinnedVersion: '1.1.2',
       matches: null,
     });
     expect(h.warnings).toHaveLength(1);

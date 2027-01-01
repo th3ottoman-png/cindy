@@ -423,7 +423,7 @@ export class HermesAgent extends BaseAgent {
         logger: this.deps.logger,
       });
       await transport.hello();
-      const route = resolveModelRoute(opts.model);
+      const route = this.resolveRoute(opts.model);
       const targetModel = route ? route.model : (opts.model && opts.model !== HERMES_DEFAULT_MODEL_ID ? opts.model : undefined);
       const targetProvider = route ? route.provider : opts.providerId;
       const targetBaseUrl = route?.baseUrl;
@@ -496,6 +496,14 @@ export class HermesAgent extends BaseAgent {
     }
   }
 
+  private routeEnv(): Record<string, string | undefined> {
+    return this.deps.resolveHermesRouteEnv?.() ?? process.env;
+  }
+
+  private resolveRoute(model: string | undefined | null): ReturnType<typeof resolveModelRoute> {
+    return resolveModelRoute(model, { env: this.routeEnv() });
+  }
+
   private createSessionHandle(input: {
     sessionId: string;
     /** Hermes-native id suitable for `--resume`; '' until the daemon reports one. */
@@ -524,7 +532,8 @@ export class HermesAgent extends BaseAgent {
     const queue = createAsyncQueue<AgentEvent>();
     const usage = { tokenUsage: 0, contextTokens: 0, costUsd: 0 };
     // The model's window, once a context-usage event reported it (models.dev or providers.yaml).
-    const initialRoute = resolveModelRoute(input.model);
+    const resolveRoute = (model: string) => this.resolveRoute(model);
+    const initialRoute = resolveRoute(input.model);
     let contextWindow = initialRoute?.contextLength ?? HERMES_CONTEXT_WINDOW;
     // The current turn's last API call prompt size, from the daemon's
     // context-usage event; consumed by that turn's result.
@@ -551,6 +560,9 @@ export class HermesAgent extends BaseAgent {
     const orcaPreambleFor = (): string | null => (input.cindySessionId && resolveOrcaPreamble
       ? resolveOrcaPreamble({ sessionId: input.cindySessionId, vendorOptions: liveVendorOptions })
       : null);
+    // Whether the current turn carried the conversation into a fresh Hermes session.
+    let historySent = false;
+    const resolveHistoryHandoff = this.deps.resolveHermesHistoryHandoff;
     let lastSentOrcaPreamble: string | null = input.freshHermesSession === true ? null : orcaPreambleFor();
     // Monotonic per-send epoch. `session/closed` has no epoch on the wire, so
     // each result-settled turn leaves exactly one close to be consumed; any
@@ -779,7 +791,7 @@ export class HermesAgent extends BaseAgent {
           if (normalized.contextWindow !== undefined) {
             contextWindow = normalized.contextWindow;
           } else {
-            const activeRoute = resolveModelRoute(currentModel);
+            const activeRoute = resolveRoute(currentModel);
             if (activeRoute?.contextLength) {
               contextWindow = activeRoute.contextLength;
             }
@@ -828,7 +840,9 @@ export class HermesAgent extends BaseAgent {
             type: 'text',
             data: {
               text: normalized.reason === 'permission-mode-changed'
-                ? 'Permission mode changed, so this message starts a new Hermes session without the earlier history.'
+                ? `Permission mode changed, so this message starts a new Hermes session ${historySent ? 'with a summary of the conversation so far' : 'without the earlier history'}.`
+                : normalized.reason === 'model-changed'
+                ? `The model changed, so this message starts a new Hermes session ${historySent ? 'with a summary of the conversation so far' : 'without the earlier history'}.`
                 : 'Hermes no longer has the previous session, so this message starts a new one.',
               isFinal: true,
             },
@@ -836,6 +850,7 @@ export class HermesAgent extends BaseAgent {
             standaloneText: true,
           });
           return;
+        case 'fallback-notice':
         case 'vision-notice':
           // ROADMAP 13.1b: durable one-liner, like resume-reset; the send already went out.
           queue.push({
@@ -1058,7 +1073,7 @@ export class HermesAgent extends BaseAgent {
       queue.end();
     });
 
-    const preflightRoute = this.deps.preflightHermesRoute ?? ((model: string) => preflightModelRoute(model));
+    const preflightRoute = this.deps.preflightHermesRoute ?? ((model: string) => preflightModelRoute(model, { env: this.routeEnv() }));
     const resolveExpertPreamble = this.deps.resolveHermesExpertPreamble;
     // ROADMAP 10.3: the handle's `send` re-reads this per turn so a toggle mid-session lands.
     const resolveChatOnlyForTurn = this.deps.resolveHermesChatOnly;
@@ -1095,7 +1110,7 @@ export class HermesAgent extends BaseAgent {
         // switches model: the owner decides what to use instead.
         const preflight = await preflightRoute(currentModel);
         if (!preflight.ok) throw new Error(preflight.message);
-        turnProviderId = resolveModelRoute(currentModel)?.providerId;
+        turnProviderId = resolveRoute(currentModel)?.providerId;
         const userText = await flattenUserMessage(message);
         const expertPreamble = expertPreamblePending && input.cindySessionId && resolveExpertPreamble
           ? await resolveExpertPreamble({
@@ -1115,7 +1130,20 @@ export class HermesAgent extends BaseAgent {
         // ROADMAP 11.10: the audit instruction rides after the owner's text, which stays intact.
         const turnAuditOn = Boolean(input.cindySessionId && resolveTurnAuditForTurn?.(input.cindySessionId));
         const turnText = turnAuditOn ? applyTurnAuditInstruction(userText) : userText;
-        const text = [expertPreamble, orcaPreambleToSend, turnText].filter(Boolean).join('\n\n');
+        // Hermes cannot carry a session across a model change; Cindy carries the chat.
+        let history: string | null = null;
+        if (input.cindySessionId && resolveHistoryHandoff) {
+          const { reason } = await transport.request<{ reason?: string }>(
+            HERMES_METHODS.QUERY_FRESH_REASON,
+            { sessionId },
+          );
+          if (reason) history = await resolveHistoryHandoff(input.cindySessionId);
+          if (closedByUser || abortedPrepGeneration >= prepGen) {
+            throw new Error('Hermes send cancelled before dispatch');
+          }
+        }
+        historySent = Boolean(history);
+        const text = [history, expertPreamble, orcaPreambleToSend, turnText].filter(Boolean).join('\n\n');
         // Auto-review judges tool calls against the owner's own words, never the preambles.
         autoReviewIntent = appendAutoReviewUserIntent(autoReviewIntent, message.content, sendOpts);
         autoReviewActionContext.advance(true);
@@ -1219,6 +1247,9 @@ export class HermesAgent extends BaseAgent {
       events() {
         return queue;
       },
+      isTurnRunning(): boolean {
+        return !closedByUser && !connectionLost && activeEpoch !== null;
+      },
       getUsageSnapshot(): UsageSnapshot {
         return usageSnapshot();
       },
@@ -1260,7 +1291,7 @@ export class HermesAgent extends BaseAgent {
               apiKey: options.apiKey,
               model: trimmed,
             }
-          : resolveModelRoute(trimmed);
+          : resolveRoute(trimmed);
         const targetModel = trimmed === HERMES_DEFAULT_MODEL_ID ? '' : (route?.model ?? trimmed);
         await transport.request(HERMES_METHODS.QUERY_SET_MODEL, {
           sessionId,

@@ -46,6 +46,8 @@ import {
   type PinnedSkillInstructions,
 } from '@cindy/maker-core/pinned-skill-invocation';
 import {
+  CHAT_ONLY_TOOLSETS_MAX_EXCLUSIVE,
+  CHAT_ONLY_TOOLSETS_MIN_VERSION,
   HERMES_CLI_PINNED_VERSION,
   supportsChatOnlyToolsets,
   readInstalledHermesVersion,
@@ -64,6 +66,7 @@ import {
 } from './hermes-run.js';
 import {
   attachHermesFailureDetail,
+  describeSuccessfulFallback,
   describeHermesRunFailure,
   pickFailureLine,
 } from './run-failure.js';
@@ -76,7 +79,9 @@ import {
   type ApprovalRequestParams,
   type ApprovalRequestResult,
   type ConfigSetLocalContextWindowsParams,
+  type HermesFreshReason,
   type HermesLocalContextWindowEntry,
+  type HermesPermissionMode,
   type HermesQueryEventNotification,
   type HermesQuerySetChatOnlyParams,
   type HermesQueryStartParams,
@@ -86,6 +91,7 @@ import {
   type SessionListResult,
   type SessionWebBudgetResult,
 } from './protocol.js';
+import { hermesRouteKey } from './route-key.js';
 import { SessionRegistry } from './session-registry.js';
 import {
   prepareSessionHome,
@@ -662,6 +668,34 @@ export class HermesManager {
       });
   }
 
+  /** Why the next turn cannot resume the bound Hermes session; undefined when it can. */
+  private async freshReason(sessionId: string): Promise<HermesFreshReason | undefined> {
+    const rec = this.registry.get(sessionId);
+    // No launch: chat-only was flipped, which already dropped the binding on purpose.
+    if (!rec?.hermesSessionId || !rec.launch) return undefined;
+    // `auto` and `bypassPermissions` are both `--yolo` sessions to Hermes (`auto` only adds
+    // `--accept-hooks` and a hook in config), so switching between them keeps the history.
+    const yoloClass = (mode: HermesPermissionMode | undefined): boolean =>
+      permissionModeToFlags(mode).includes('--yolo');
+    if (
+      rec.launch.permissionMode &&
+      yoloClass(rec.launch.permissionMode) !== yoloClass(rec.permissionMode)
+    ) {
+      return 'permission-mode-changed';
+    }
+    const current = hermesRouteKey(rec, await readHermesDefaultRoute(this.hermesHome));
+    return rec.launch.routeKey === current ? undefined : 'model-changed';
+  }
+
+  /** The home's own `.env`, the same file the Hermes CLI loads for its turns. */
+  private async homeEnv(): Promise<Record<string, string>> {
+    try {
+      return parseHermesDotEnv(await readFile(nodePath.join(this.hermesHome, '.env'), 'utf8'));
+    } catch {
+      return {};
+    }
+  }
+
   private wireHandlers(): void {
     const s = this.server;
     // protocol/hello is handled by ManagerServer's builtin (version gate +
@@ -744,6 +778,13 @@ export class HermesManager {
       };
     });
 
+    s.setHandler(METHODS.QUERY_FRESH_REASON, async (raw) => {
+      const p = raw as { sessionId?: string };
+      this.requireRecord(p?.sessionId);
+      const reason = await this.freshReason(p.sessionId!);
+      return reason ? { reason } : {};
+    });
+
     s.setHandler(METHODS.QUERY_SEND, async (raw, ctx) => {
       const p = raw as HermesQuerySendParams;
       const rec = this.registry.get(p?.sessionId ?? '');
@@ -794,7 +835,7 @@ export class HermesManager {
         if (!supportsChatOnlyToolsets(installed)) {
           throw rpcError(
             'INVALID_PARAMS',
-            `chat-only mode needs a Hermes CLI from the measured line (0.22.7 up to 0.23.0); installed: ${installed ?? 'unknown'}. Its empty toolset list has not been verified, so Cindy will not claim the session has no tools.`,
+            `chat-only mode needs a Hermes CLI from the measured line (${CHAT_ONLY_TOOLSETS_MIN_VERSION} up to <${CHAT_ONLY_TOOLSETS_MAX_EXCLUSIVE}); installed: ${installed ?? 'unknown'}. Its empty toolset list has not been verified, so Cindy will not claim the session has no tools.`,
           );
         }
       }
@@ -879,8 +920,12 @@ export class HermesManager {
       // the same explicit route the default/ask path needs — even in Full access, where the session
       // may have been relying on the home's `model.default`.
       const needsExplicitRoute = (!autoReview && rec.permissionMode !== 'bypassPermissions') || rec.chatOnly === true;
+      const homeRoute = await readHermesDefaultRoute(this.hermesHome);
       if (needsExplicitRoute && (!routeModel || !routeProvider)) {
-        const homeRoute = await readHermesDefaultRoute(this.hermesHome);
+        // `--safe-mode` ignores the config, and with it the `key_env` of a custom default.
+        if (!routeProvider && homeRoute.keyEnv) {
+          routeApiKey = routeApiKey ?? (await this.homeEnv())[homeRoute.keyEnv];
+        }
         routeModel = routeModel ?? homeRoute.model;
         routeProvider = routeProvider ?? homeRoute.provider;
         routeBaseUrl = routeBaseUrl ?? homeRoute.baseUrl;
@@ -982,6 +1027,10 @@ export class HermesManager {
         };
         const onEvent = (rawEvent: unknown): void => {
           const event = attachHermesFailureDetail(rawEvent, turnHome, { notBeforeMs: runStartedAt });
+          const swap = describeSuccessfulFallback(event, turnHome, { notBeforeMs: runStartedAt });
+          if (swap) {
+            this.emitEvent(rec.sessionId, { type: 'hermes-mgr', subtype: 'fallback-notice', message: swap });
+          }
           if (!holding) {
             this.onHermesEvent(rec.sessionId, event, turnHome);
             return;
@@ -998,24 +1047,15 @@ export class HermesManager {
           if (!holding) flushHeld();
         };
 
-        // A resume must repeat the launch route (Hermes rejects any difference);
-        // only a fresh session takes the current route and freezes it.
-        const frozen = resumeHermesSessionId ? this.registry.get(rec.sessionId)?.launch : undefined;
-        const flagModel = frozen ? frozen.model : routeModel;
-        const flagProvider = frozen ? frozen.provider : routeProvider;
-        const flagBaseUrl = frozen ? frozen.baseUrl : routeBaseUrl;
-        const flagApiKey = frozen ? frozen.apiKey : routeApiKey;
+        // A resume only happens on an unchanged route (freshReason), so the current
+        // flags are the launch flags Hermes insists on.
         if (!resumeHermesSessionId) {
           this.registry.update(rec.sessionId, {
             launch: {
-              model: routeModel,
-              provider: routeProvider,
-              baseUrl: routeBaseUrl,
-              apiKey: routeApiKey,
+              routeKey: hermesRouteKey(rec, homeRoute),
               // Never undefined, so the key survives the sessions.json round-trip.
               permissionMode: rec.permissionMode ?? 'default',
             },
-            appliedModel: routeModel,
           });
         }
         // Created before the spawn: only lines this run writes are reported.
@@ -1023,10 +1063,10 @@ export class HermesManager {
         const run = startHermesRun(
           {
             ...baseSpec,
-            ...(flagModel ? { model: flagModel } : {}),
-            ...(flagProvider ? { provider: flagProvider } : {}),
-            ...(flagBaseUrl ? { baseUrl: flagBaseUrl } : {}),
-            ...(flagApiKey ? { apiKey: flagApiKey } : {}),
+            ...(routeModel ? { model: routeModel } : {}),
+            ...(routeProvider ? { provider: routeProvider } : {}),
+            ...(routeBaseUrl ? { baseUrl: routeBaseUrl } : {}),
+            ...(routeApiKey ? { apiKey: routeApiKey } : {}),
             ...(resumeHermesSessionId ? { resumeHermesSessionId } : {}),
           },
           onEvent,
@@ -1107,93 +1147,22 @@ export class HermesManager {
         });
       };
 
-      // Resuming with a different model: switch in-session with `/model` first
-      // (a local command, no model call). A failed switch ends the turn rather
-      // than silently running the wrong model.
+      // Hermes cannot move a session to another model, provider, key or --yolo/--safe-mode
+      // class, so a change starts a fresh Hermes session on purpose and says so. The
+      // desktop asks `query/freshReason` first and sends the conversation along.
       const resumeId = this.registry.get(rec.sessionId)?.hermesSessionId;
-      const current = this.registry.get(rec.sessionId);
-      const launch = current?.launch;
-      const providerChanged = Boolean(
-        launch && (
-          (launch.provider ?? '') !== (routeProvider ?? '') ||
-          (launch.baseUrl ?? '') !== (routeBaseUrl ?? '')
-        ),
-      );
-
-      // Hermes keeps --yolo and --safe-mode sessions apart: resuming under the
-      // other flag silently starts an empty session (0.22.5). The new mode must
-      // take effect (fail closed), so start fresh on purpose and say so.
-      // A launch recorded before the mode was tracked counts as unchanged.
-      // `auto` and `bypassPermissions` are both `--yolo` sessions to Hermes (`auto` only adds
-      // `--accept-hooks` and a hook in config), so switching between them keeps the history.
-      const yoloClass = (mode: typeof rec.permissionMode): boolean =>
-        permissionModeToFlags(mode).includes('--yolo');
-      const permissionChanged = Boolean(
-        launch?.permissionMode && yoloClass(launch.permissionMode) !== yoloClass(rec.permissionMode),
-      );
-
-      let effectiveResumeId = resumeId;
-      if (permissionChanged && effectiveResumeId) {
+      const reason = await this.freshReason(rec.sessionId);
+      if (resumeId && reason) {
         this.emitEvent(rec.sessionId, {
           type: 'hermes-mgr',
           subtype: 'resume-reset',
-          previousHermesSessionId: effectiveResumeId,
-          reason: 'permission-mode-changed',
+          previousHermesSessionId: resumeId,
+          reason,
         });
-      }
-      if ((providerChanged || permissionChanged) && effectiveResumeId) {
-        // Provider or baseUrl changed: Hermes CLI rejects changing provider flags on resume.
-        // Start a fresh Hermes session on the target provider.
-        effectiveResumeId = undefined;
-        this.registry.update(rec.sessionId, {
-          hermesSessionId: undefined,
-          launch: undefined,
-          appliedModel: undefined,
-        });
-      }
-
-      let switchTo: string | undefined;
-      if (effectiveResumeId && current?.launch && !providerChanged) {
-        const running = current.appliedModel ?? current.launch.model;
-        let desired = routeModel;
-        if (!desired && running) desired = (await readHermesDefaultRoute(this.hermesHome)).model;
-        if (desired && desired !== running) switchTo = desired;
-      }
-      if (effectiveResumeId && switchTo) {
-        const target = switchTo;
-        const switchRun = startHermesRun(
-          {
-            ...baseSpec,
-            text: `/model ${target}`,
-            preamble: undefined,
-            resumeHermesSessionId: effectiveResumeId,
-            ...(current?.launch?.model ? { model: current.launch.model } : {}),
-            ...(current?.launch?.provider ? { provider: current.launch.provider } : {}),
-            ...(current?.launch?.baseUrl ? { baseUrl: current.launch.baseUrl } : {}),
-          },
-          () => undefined,
-        );
-        const switchTurn: RunningTurn = { handle: switchRun, killed: false };
-        this.running.set(rec.sessionId, switchTurn);
-        this.registry.update(rec.sessionId, { running: true });
-        void switchRun.result.then((res) => {
-          if (this.running.get(rec.sessionId) !== switchTurn) return;
-          const ok = !switchTurn.killed && !res.spawnError && res.code === 0;
-          if (ok) {
-            this.registry.update(rec.sessionId, { appliedModel: target });
-            startTurn(effectiveResumeId, true);
-            return;
-          }
-          this.running.delete(rec.sessionId);
-          this.registry.update(rec.sessionId, { running: false });
-          this.emitClosed(
-            rec.sessionId,
-            switchTurn.killed ? 'killed' : 'error',
-            `could not switch the Hermes session to model "${target}": ${res.stderrTail || res.spawnError || `exit ${res.code}`}`,
-          );
-        });
+        this.registry.update(rec.sessionId, { hermesSessionId: undefined, launch: undefined });
+        startTurn(undefined, false);
       } else {
-        startTurn(effectiveResumeId, true);
+        startTurn(resumeId, true);
       }
 
       return {
@@ -1247,14 +1216,8 @@ export class HermesManager {
       // own .env — the same file the Hermes CLI loads for its turns.
       let apiKey = typeof p.key === 'string' ? p.key.trim() : '';
       if (!apiKey) {
-        try {
-          const dotenv = parseHermesDotEnv(
-            await readFile(nodePath.join(this.hermesHome, '.env'), 'utf8'),
-          );
-          apiKey = hermesHomeApiKey(dotenv, route.provider);
-        } catch {
-          /* no .env — provider without a local key */
-        }
+        const dotenv = await this.homeEnv();
+        apiKey = (route.keyEnv && dotenv[route.keyEnv]) || hermesHomeApiKey(dotenv, route.provider);
       }
       if (!apiKey) return { route, models: [] };
       const list = await fetchProviderModels(route.baseUrl, apiKey);
@@ -1262,10 +1225,11 @@ export class HermesManager {
     });
 
     s.setHandler(METHODS.CONFIG_SET_DEFAULT_ROUTE, async (raw) => {
-      const p = raw as { model?: string; provider?: string; baseUrl?: string };
+      const p = raw as { model?: string; provider?: string; baseUrl?: string; keyEnv?: string };
       const model = typeof p.model === 'string' ? p.model.trim() : '';
       const provider = typeof p.provider === 'string' ? p.provider.trim() : '';
       const baseUrl = typeof p.baseUrl === 'string' ? p.baseUrl.trim() : '';
+      const keyEnv = typeof p.keyEnv === 'string' ? p.keyEnv.trim() : '';
       if (!model || !provider) {
         throw rpcError('INVALID_PARAMS', 'model and provider are required');
       }
@@ -1274,6 +1238,7 @@ export class HermesManager {
           model,
           provider,
           ...(baseUrl ? { baseUrl } : {}),
+          ...(keyEnv ? { keyEnv } : {}),
         }),
       };
     });
@@ -1636,8 +1601,14 @@ export class HermesManager {
     if (evt?.type === 'result' && turnHome) {
       // `result.tokens.input` sums every API call of the session; the context
       // size is the last call's prompt, which Hermes only logs (hermes-context.ts).
-      const hermesSessionId = reportedId || this.registry.get(sessionId)?.hermesSessionId;
-      const usage = hermesSessionId ? readTurnContextUsage(turnHome, hermesSessionId) : null;
+      const rec = this.registry.get(sessionId);
+      const hermesSessionId = reportedId || rec?.hermesSessionId;
+      const usage = hermesSessionId
+        ? readTurnContextUsage(turnHome, hermesSessionId, {
+            baseUrl: rec?.baseUrl,
+            provider: rec?.provider,
+          })
+        : null;
       if (usage) this.emitEvent(sessionId, { type: 'hermes-mgr', subtype: 'context-usage', ...usage });
     }
     this.emitEvent(sessionId, event);

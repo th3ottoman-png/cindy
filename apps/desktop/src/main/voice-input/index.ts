@@ -76,6 +76,7 @@ import {
   type RealtimeAsrWebSocketProviderOptions,
 } from './RealtimeAsrWebSocketProvider.js';
 import { VolcengineSaucAsrProvider } from './VolcengineSaucAsrProvider.js';
+import { CustomHttpAsrProvider } from './CustomHttpAsrProvider.js';
 import {
   CINDY_MANAGED_REFINER_PROVIDER,
   CindyVoiceRunContext,
@@ -147,8 +148,10 @@ import {
 } from '../../shared/voiceInputRefinerProfiles.js';
 import {
   canReuseVoiceInputCustomAsrCredential,
+  isVoiceInputCustomHttpAsrProtocol,
   MAX_CUSTOM_ASR_API_KEY_CHARS,
   resolveVoiceInputCustomAsrWebsocketUrl,
+  resolveVoiceInputCustomHttpAsrUrl,
 } from '../../shared/voiceInputCustomAsr.js';
 import {
   persistVoiceInputSelectionWithCustomAsrSecret,
@@ -1286,7 +1289,7 @@ export async function prewarmVoiceInputProvider(options?: { sourceLanguage?: str
         if (provider === 'custom-realtime-asr') {
           const customAsr = readActiveVoiceInputModelSelection('custom-asr-prewarm').customAsr;
           const customAsrKey = getProviderSecretStore().get('voice-asr');
-          if (customAsr && customAsrKey) {
+          if (customAsr && customAsrKey && !isVoiceInputCustomHttpAsrProtocol(customAsr.protocol)) {
             await prewarmRealtimeAsrWebSocketSession(buildCustomRealtimeAsrProviderOptions(
               customAsr,
               asrLanguageHint,
@@ -1741,6 +1744,7 @@ async function createVoiceInputProvider(
   provider: VoiceInputProviderKind,
   sourceLanguage: string | undefined,
   voiceContext?: CindyVoiceRunContext,
+  options?: { probeCustomHttpOnStart?: boolean },
 ): Promise<AsrProvider> {
   const profile = getVoiceInputAsrProfile(provider);
   if (voiceContext && !isManagedVoiceAsrProfile(profile)) {
@@ -1752,7 +1756,18 @@ async function createVoiceInputProvider(
     }
     const customAsr = readActiveVoiceInputModelSelection('custom-asr-create').customAsr;
     if (!customAsr) throw new Error(profile.missingCredentialMessage);
-    if (!getProviderSecretStore().has('voice-asr')) throw new Error(profile.missingCredentialMessage);
+    const apiKey = getProviderSecretStore().get('voice-asr');
+    if (!apiKey) throw new Error(profile.missingCredentialMessage);
+    if (isVoiceInputCustomHttpAsrProtocol(customAsr.protocol)) {
+      return new CustomHttpAsrProvider({
+        protocol: customAsr.protocol,
+        endpointUrl: resolveVoiceInputCustomHttpAsrUrl(customAsr),
+        model: customAsr.model,
+        apiKey,
+        sourceLanguage,
+        probeOnStart: options?.probeCustomHttpOnStart === true,
+      });
+    }
     return new RealtimeAsrWebSocketProvider(buildCustomRealtimeAsrProviderOptions(
       customAsr,
       sourceLanguage,
@@ -2058,12 +2073,14 @@ export function registerVoiceInputIpc(): void {
         configurationKey: voiceInputConnectionTestConfigurationKey(selection),
         createProvider: () => {
           invalidatePrewarmedRealtimeAsrWebSocketSession();
-          return createVoiceInputProvider(provider, undefined);
+          return createVoiceInputProvider(provider, undefined, undefined, { probeCustomHttpOnStart: true });
         },
         onError: (error) => {
+          const detail = error instanceof Error ? error.message.slice(0, 200) : String(error).slice(0, 200);
           log.warn('voice input connection test failed', {
             provider,
             errorType: error instanceof Error ? error.name : typeof error,
+            detail,
           });
         },
       });

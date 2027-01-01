@@ -34,11 +34,11 @@ export function startFilePeerHost(api: FilePeerHostApi) {
         }
         await api.reply(id, true, result);
       } catch {
-        await api.reply(id, false);
+        await api.reply(id, false).catch(() => {});
       }
     })();
   });
-  void api.register();
+  void api.register().catch(() => {});
   return () => {
     off();
     runtime.dispose();

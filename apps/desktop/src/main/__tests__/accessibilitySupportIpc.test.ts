@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import { ACCESSIBILITY_SUPPORT_CHANGED, ACCESSIBILITY_SUPPORT_GET } from '../../shared/accessibilitySupport';
 
 const mocks = vi.hoisted(() => ({
-  app: { on: vi.fn(), accessibilitySupportEnabled: false },
+  app: { on: vi.fn(), isAccessibilitySupportEnabled: vi.fn(() => false) },
   on: vi.fn(), windows: vi.fn(), trustedEvent: vi.fn(), trustedWindow: vi.fn(),
 }));
 vi.mock('electron', () => ({ app: mocks.app, ipcMain: { on: mocks.on }, BrowserWindow: { getAllWindows: mocks.windows } }));
@@ -20,7 +20,7 @@ it('registers once and returns local state only to a trusted app renderer', asyn
   const event = { returnValue: undefined };
   mocks.trustedEvent.mockReturnValue(true);
   for (const enabled of [true, false]) {
-    mocks.app.accessibilitySupportEnabled = enabled;
+    mocks.app.isAccessibilitySupportEnabled.mockReturnValue(enabled);
     read(event); expect(event.returnValue).toBe(enabled);
   }
   mocks.trustedEvent.mockReturnValue(false);

@@ -102,6 +102,7 @@ describe('ScheduledSessionsHost (ROADMAP 5.4b)', () => {
             emitEvent({ type: 'done' });
           }
         }, 10);
+        return { accepted: true as const };
       },
     } as unknown as Session;
 
@@ -331,11 +332,11 @@ describe('ScheduledSessionsHost (ROADMAP 5.4b)', () => {
         return () => {};
       },
       send: () =>
-        new Promise<void>((res) => {
+        new Promise<{ accepted: true }>((res) => {
           resolveSend = () => {
             eventListener?.({ type: 'text', data: { text: 'Done' } });
             eventListener?.({ type: 'done' });
-            res();
+            res({ accepted: true });
           };
         }),
     } as unknown as Session;

@@ -2,19 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   buildDiscoveredEndpointDescriptors,
-  buildHermesDescriptors,
 } from '@/hooks/useHermesModelCatalog';
 import type { ProviderFileEndpointView } from '@cindy/model-providers';
 
 describe('useHermesModelCatalog discovery helpers (ROADMAP 2.2b)', () => {
-  it('projects online endpoints into picker ModelDescriptor rows with endpoint context length and deduplicates against existing models', () => {
-    const base = buildHermesDescriptors(
-      { model: 'deepseek-chat', provider: 'deepseek' },
-      ['deepseek-chat', 'deepseek-reasoner'],
-    );
-    const existingIds = new Set(base.map((d) => d.id));
-    existingIds.add('deepseek-chat');
-
+  it('projects online endpoints into picker rows whose id names the endpoint, keeping the same model on two endpoints as two choices', () => {
     const endpoints: ProviderFileEndpointView[] = [
       {
         id: 'ollama-local',
@@ -37,11 +29,11 @@ describe('useHermesModelCatalog discovery helpers (ROADMAP 2.2b)', () => {
       },
     ];
 
-    const result = buildDiscoveredEndpointDescriptors(endpoints, existingIds);
+    const result = buildDiscoveredEndpointDescriptors(endpoints);
 
     expect(result.descriptors).toEqual([
       {
-        id: 'qwen2.5-coder:7b',
+        id: 'ollama-local/qwen2.5-coder:7b',
         displayName: 'qwen2.5-coder:7b (ollama-local)',
         description: 'Local endpoint ollama-local',
         contextWindow: 65_536,
@@ -49,7 +41,15 @@ describe('useHermesModelCatalog discovery helpers (ROADMAP 2.2b)', () => {
         defaultEffort: null,
       },
       {
-        id: 'llama3.2:3b',
+        id: 'ollama-local/deepseek-reasoner',
+        displayName: 'deepseek-reasoner (ollama-local)',
+        description: 'Local endpoint ollama-local',
+        contextWindow: 65_536,
+        efforts: [],
+        defaultEffort: null,
+      },
+      {
+        id: 'ollama-local/llama3.2:3b',
         displayName: 'llama3.2:3b (ollama-local)',
         description: 'Local endpoint ollama-local',
         contextWindow: 65_536,
@@ -99,6 +99,23 @@ describe('useHermesModelCatalog discovery helpers (ROADMAP 2.2b)', () => {
         modelCount: 0,
         error: 'connection refused',
       },
+    ]);
+  });
+
+  it('offers one model once per endpoint that serves it', () => {
+    const endpoint = (id: string): ProviderFileEndpointView => ({
+      id,
+      kind: 'openai-compatible',
+      baseUrl: `https://${id}.example/v1`,
+      local: false,
+      capabilities: { tools: true, vision: true },
+      status: 'online',
+      models: ['anthropic/claude-opus-5.6'],
+    });
+    const { descriptors } = buildDiscoveredEndpointDescriptors([endpoint('openrouter'), endpoint('cline')]);
+    expect(descriptors.map((d) => d.id)).toEqual([
+      'openrouter/anthropic/claude-opus-5.6',
+      'cline/anthropic/claude-opus-5.6',
     ]);
   });
 });

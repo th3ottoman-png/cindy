@@ -9,7 +9,7 @@ export function registerAccessibilitySupportIpc(): void {
   if (registered) return;
   registered = true;
   ipcMain.on(ACCESSIBILITY_SUPPORT_GET, event => {
-    event.returnValue = isTrustedAppRendererEvent(event) ? app.accessibilitySupportEnabled : null;
+    event.returnValue = isTrustedAppRendererEvent(event) ? app.isAccessibilitySupportEnabled() : null;
   });
   app.on('accessibility-support-changed', (_event, enabled) => {
     for (const win of BrowserWindow.getAllWindows()) {

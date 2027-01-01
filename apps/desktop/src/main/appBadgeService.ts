@@ -94,14 +94,16 @@ export function initAppBadgeService(deps: AppBadgeServiceDeps): void {
   });
   ipcMain.handle(
     'notification:mark-session-attention',
-    async (_event, sessionId: unknown): Promise<void> => {
+    async (event, sessionId: unknown): Promise<void> => {
+      assertTrustedAppRendererEvent(event);
       if (typeof sessionId !== 'string' || sessionId.length === 0) return;
       markSessionNeedsAttention(sessionId);
     },
   );
   ipcMain.handle(
     'notification:clear-session-attention',
-    async (_event, sessionId: unknown, intent: unknown): Promise<void> => {
+    async (event, sessionId: unknown, intent: unknown): Promise<void> => {
+      assertTrustedAppRendererEvent(event);
       if (typeof sessionId !== 'string' || sessionId.length === 0) return;
       clearSessionAttention(sessionId, intent === 'explicit' ? 'explicit' : 'passive');
     },

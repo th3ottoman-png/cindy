@@ -22,7 +22,7 @@ export type NormalizedHermesTokens = {
 export type NormalizedHermesEvent =
   | { kind: 'session-bound'; hermesSessionId: string }
   /** `reason` is set when the daemon started fresh on purpose (permission flag change). */
-  | { kind: 'resume-reset'; previousHermesSessionId?: string; reason?: 'permission-mode-changed' }
+  | { kind: 'resume-reset'; previousHermesSessionId?: string; reason?: 'permission-mode-changed' | 'model-changed' }
   /**
    * Daemon-read context size of the turn: the last API call's prompt tokens
    * (Hermes logs it; `result.tokens.input` is a session-wide sum) and the
@@ -65,6 +65,8 @@ export type NormalizedHermesEvent =
     }
   /** ROADMAP 13.1b: the daemon says an attached image will not be seen (no vision route). */
   | { kind: 'vision-notice'; message: string }
+  /** The chosen model failed and the home's `fallback_model` answered instead. */
+  | { kind: 'fallback-notice'; message: string }
   | { kind: 'unknown'; event: unknown };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -114,7 +116,9 @@ export function normalizeHermesEvent(event: unknown): NormalizedHermesEvent {
     return {
       kind: 'resume-reset',
       ...(previousHermesSessionId ? { previousHermesSessionId } : {}),
-      ...(evt.reason === 'permission-mode-changed' ? { reason: 'permission-mode-changed' as const } : {}),
+      ...(evt.reason === 'permission-mode-changed' || evt.reason === 'model-changed'
+        ? { reason: evt.reason }
+        : {}),
     };
   }
 
@@ -124,6 +128,11 @@ export function normalizeHermesEvent(event: unknown): NormalizedHermesEvent {
     const message = asNonEmptyString(evt.message);
     if (!message) return { kind: 'unknown', event };
     return { kind: 'vision-notice', message };
+  }
+
+  if (evt.type === 'hermes-mgr' && evt.subtype === 'fallback-notice') {
+    const message = asNonEmptyString(evt.message);
+    return message ? { kind: 'fallback-notice', message } : { kind: 'unknown', event };
   }
 
   if (evt.type === 'hermes-mgr' && evt.subtype === 'context-usage') {

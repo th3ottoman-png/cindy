@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { hermesModelDisplayFallback, isForeignHermesModelId } from '../components/new-chat/ModelSelector';
+import { hermesModelDisplayFallback } from '../components/new-chat/ModelSelector';
+import { isForeignHermesModelId } from '../lib/hermesModelId';
 
 describe('hermesModelDisplayFallback', () => {
   it('shows the session model id when no descriptor carries it', () => {
@@ -30,5 +31,8 @@ describe('hermesModelDisplayFallback', () => {
   it('leaves the foreign-engine guard alone', () => {
     expect(isForeignHermesModelId('gpt-5.6-codex')).toBe(true);
     expect(isForeignHermesModelId('deepseek-flash')).toBe(false);
+    expect(isForeignHermesModelId('xai/grok-4.6')).toBe(true);
+    expect(isForeignHermesModelId('openrouter/x-ai/grok-4')).toBe(false);
+    expect(isForeignHermesModelId('tokenhub/gpt-5')).toBe(false);
   });
 });

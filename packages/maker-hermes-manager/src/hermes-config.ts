@@ -86,24 +86,27 @@ async function writeFileAtomic(configPath: string, text: string): Promise<void> 
   await rename(tmp, configPath);
 }
 
-const ROUTE_KEYS = ['default', 'provider', 'base_url'] as const;
-const ROUTE_KEY_FOR: Record<'model' | 'provider' | 'baseUrl', (typeof ROUTE_KEYS)[number]> = {
+const ROUTE_KEYS = ['default', 'provider', 'base_url', 'key_env'] as const;
+const ROUTE_KEY_FOR: Record<'model' | 'provider' | 'baseUrl' | 'keyEnv', (typeof ROUTE_KEYS)[number]> = {
   model: 'default',
   provider: 'provider',
   baseUrl: 'base_url',
+  keyEnv: 'key_env',
 };
 
 /**
  * Rewrite the top-level `model:` block's default/provider/base_url keys,
  * preserving every other line of the config byte-for-byte. `model` and
  * `provider` are required; `baseUrl` is optional — when omitted the existing
- * `base_url` line (if any) is left untouched. Returns the route as re-parsed
+ * `base_url` line (if any) is left untouched. `keyEnv` names the env variable of a
+ * custom endpoint's key; when omitted an existing `key_env` line is removed, because
+ * it belongs to the previous provider. Returns the route as re-parsed
  * from the written file. Throws on filesystem errors; callers map to RPC
  * errors.
  */
 export async function writeHermesDefaultRoute(
   hermesHome: string,
-  route: { model: string; provider: string; baseUrl?: string },
+  route: { model: string; provider: string; baseUrl?: string; keyEnv?: string },
 ): Promise<HermesDefaultRoute> {
   const configPath = path.join(hermesHome, 'config.yaml');
   let yaml = '';
@@ -116,13 +119,14 @@ export async function writeHermesDefaultRoute(
   const isCrlf = yaml.includes('\r\n');
   const newline = isCrlf ? '\r\n' : '\n';
   const lines = yaml.split(/\r?\n/);
-  const values: Record<'model' | 'provider' | 'baseUrl', string | undefined> = {
+  const values: Record<'model' | 'provider' | 'baseUrl' | 'keyEnv', string | undefined> = {
     model: route.model,
     provider: route.provider,
     baseUrl: route.baseUrl,
+    keyEnv: route.keyEnv,
   };
   const rendered: Partial<Record<(typeof ROUTE_KEYS)[number], string>> = {};
-  for (const field of ['model', 'provider', 'baseUrl'] as const) {
+  for (const field of ['model', 'provider', 'baseUrl', 'keyEnv'] as const) {
     const value = values[field];
     if (value !== undefined) rendered[ROUTE_KEY_FOR[field]] = `  ${ROUTE_KEY_FOR[field]}: ${yamlScalar(value)}`;
   }
@@ -155,6 +159,11 @@ export async function writeHermesDefaultRoute(
     const match = /^([A-Za-z0-9_]+)\s*:/.exec(line.trim());
     if (match) {
       const key = match[1] as (typeof ROUTE_KEYS)[number];
+      if (key === 'key_env' && !(key in rendered)) {
+        lines.splice(index, 1);
+        index -= 1;
+        continue;
+      }
       if (key in rendered) {
         lines[index] = rendered[key]!;
         seen.add(key);

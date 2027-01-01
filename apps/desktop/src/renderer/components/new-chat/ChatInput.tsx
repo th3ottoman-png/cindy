@@ -6741,7 +6741,9 @@ export function ChatInput({
               : agentKind === 'pi'
                 ? 'pi'
                 : 'cc';
-        if (modelOnly) {
+        if (vendor === 'hermes') {
+          // A pick inside a Hermes task is that task's own; new tasks follow the home default.
+        } else if (modelOnly) {
           // 只保护新建默认的模型 / 来源 / 其思考档；按 (引擎, 模型) 跨来源共享的档位与 Fast 预设
           // 是独立的既有行为，下面照常记录。
           patchVendorPrefsFromTaskModelSwitch(
@@ -8952,7 +8954,11 @@ export function ChatInput({
   };
 
   const handleNavigateToProviders = useCallback((target?: ProvidersNavigationTarget) => {
-    navigate(providersSettingsPath(target));
+    if (target?.hermes) {
+      navigate('/settings?tab=general&section=settings-hermes');
+      return;
+    }
+    navigate(providersSettingsPath(target?.shareId ? { shareId: target.shareId } : undefined));
   }, [navigate]);
 
   const handleReconnectSource = useCallback(() => {
@@ -10179,7 +10185,7 @@ export function ChatInput({
                             : voiceInput.isListening && !sendButtonDisabled
                               ? `${t('newChat.chatInput.voiceInput.finishAndSend')} · ${composerSendShortcutLabel}`
                               : showStopButton
-                                ? composerSendShortcutPreference === 'modifier-enter'
+                                ? composerSendShortcutPreference === 'modifier-enter' || !onQueueSteer
                                   ? t('newChat.sendButton.queueTooltipSendMode', {
                                       shortcut: composerSendShortcutLabel,
                                     })

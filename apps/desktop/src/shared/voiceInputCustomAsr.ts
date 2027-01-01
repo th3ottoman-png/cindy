@@ -1,4 +1,14 @@
-export type VoiceInputCustomAsrProtocol = 'openai-realtime' | 'qwen-realtime';
+export type VoiceInputCustomRealtimeAsrProtocol = 'openai-realtime' | 'qwen-realtime';
+export type VoiceInputCustomHttpAsrProtocol = 'qwen-http-asr' | 'openai-http-transcriptions';
+export type VoiceInputCustomAsrProtocol =
+  | VoiceInputCustomRealtimeAsrProtocol
+  | VoiceInputCustomHttpAsrProtocol;
+
+export function isVoiceInputCustomHttpAsrProtocol(
+  protocol: VoiceInputCustomAsrProtocol,
+): protocol is VoiceInputCustomHttpAsrProtocol {
+  return protocol === 'qwen-http-asr' || protocol === 'openai-http-transcriptions';
+}
 
 export type VoiceInputCustomAsrConfig = {
   protocol: VoiceInputCustomAsrProtocol;
@@ -61,7 +71,37 @@ export function resolveVoiceInputCustomAsrWebsocketUrl(
   return websocketUrl.toString();
 }
 
-export function validateVoiceInputCustomAsrWebsocketUrl(value: string): string | null {
+export function resolveVoiceInputCustomHttpAsrUrl(
+  config: VoiceInputCustomAsrConfig,
+): string {
+  const url = new URL(config.websocketUrl.trim());
+  const normalizedPath = url.pathname.replace(/\/+$/, '');
+  if (config.protocol === 'qwen-http-asr') {
+    if (normalizedPath.endsWith('/services/aigc/multimodal-generation/generation')) {
+      return url.toString();
+    }
+    if (normalizedPath.endsWith('/api/v1')) {
+      url.pathname = `${normalizedPath}/services/aigc/multimodal-generation/generation`;
+      return url.toString();
+    }
+    if (!normalizedPath.endsWith('/chat/completions')) {
+      url.pathname = `${normalizedPath}/chat/completions`;
+    }
+    return url.toString();
+  }
+  if (config.protocol === 'openai-http-transcriptions') {
+    if (!normalizedPath.endsWith('/audio/transcriptions')) {
+      url.pathname = `${normalizedPath}/audio/transcriptions`;
+    }
+    return url.toString();
+  }
+  return url.toString();
+}
+
+export function validateVoiceInputCustomAsrWebsocketUrl(
+  value: string,
+  protocol?: VoiceInputCustomAsrProtocol,
+): string | null {
   const websocketUrl = value.trim();
   if (!websocketUrl || websocketUrl.length > MAX_CUSTOM_ASR_WEBSOCKET_URL_CHARS) {
     return 'customAsr.websocketUrl is required and must be at most 2048 characters';
@@ -77,7 +117,11 @@ export function validateVoiceInputCustomAsrWebsocketUrl(value: string): string |
     || parsedUrl.hostname === '::1'
     || parsedUrl.hostname === '[::1]'
     || isLoopbackIpv4(parsedUrl.hostname);
-  if (parsedUrl.protocol !== 'wss:' && !(parsedUrl.protocol === 'ws:' && loopbackHost)) {
+  if (protocol && isVoiceInputCustomHttpAsrProtocol(protocol)) {
+    if (parsedUrl.protocol !== 'https:' && !(parsedUrl.protocol === 'http:' && loopbackHost)) {
+      return 'customAsr.websocketUrl must use https, or http on a loopback host';
+    }
+  } else if (parsedUrl.protocol !== 'wss:' && !(parsedUrl.protocol === 'ws:' && loopbackHost)) {
     return 'customAsr.websocketUrl must use wss, or ws on a loopback host';
   }
   if (parsedUrl.username || parsedUrl.password) {
@@ -108,12 +152,20 @@ export function validateVoiceInputCustomAsrConfig(
   if (!isPlainObject(value)) return { ok: false, error: 'customAsr must be an object' };
 
   const protocol = typeof value.protocol === 'string' ? value.protocol.trim().toLowerCase() : '';
-  if (protocol !== 'openai-realtime' && protocol !== 'qwen-realtime') {
-    return { ok: false, error: 'customAsr.protocol must be openai-realtime or qwen-realtime' };
+  if (
+    protocol !== 'openai-realtime'
+    && protocol !== 'qwen-realtime'
+    && protocol !== 'qwen-http-asr'
+    && protocol !== 'openai-http-transcriptions'
+  ) {
+    return {
+      ok: false,
+      error: 'customAsr.protocol must be openai-realtime, qwen-realtime, qwen-http-asr, or openai-http-transcriptions',
+    };
   }
 
   const websocketUrl = typeof value.websocketUrl === 'string' ? value.websocketUrl.trim() : '';
-  const websocketUrlError = validateVoiceInputCustomAsrWebsocketUrl(websocketUrl);
+  const websocketUrlError = validateVoiceInputCustomAsrWebsocketUrl(websocketUrl, protocol);
   if (websocketUrlError) return { ok: false, error: websocketUrlError };
 
   const model = typeof value.model === 'string' ? value.model.trim() : '';

@@ -325,6 +325,48 @@ describe('useAgentCapabilities deviceId-aware cache', () => {
     ).toBe(false);
   });
 
+  it('gates sameTurnSteer from capabilities and hides steer for Hermes before load', async () => {
+    const getCapabilities = vi.fn(async (k: string) => ({
+      ...caps(`local:${k}`),
+      sameTurnSteer: k === 'hermes'
+        ? { supported: false as const, reason: 'not-implemented' as const }
+        : { supported: true as const },
+    }));
+    const invoke = vi.fn(async (_deviceId: string, _channel: string, args: unknown[]) => ({
+      ...caps(`dev-1:${String(args[0])}`),
+      ...(args[0] === 'codex' ? { sameTurnSteer: { supported: true as const } } : {}),
+    }));
+    vi.stubGlobal('window', {
+      electronAPI: { maker: { getCapabilities }, deviceLink: { invoke } },
+    });
+    const mod = await import('@/hooks/useAgentCapabilities');
+
+    expect(mod.canSameTurnSteer('hermes', null)).toBe(false);
+    expect(mod.canSameTurnSteer('claude-code', null)).toBe(true);
+    expect(mod.canSameTurnSteer('hermes', { sameTurnSteer: { supported: false, reason: 'not-implemented' } })).toBe(false);
+    expect(mod.canSameTurnSteer('claude-code', { sameTurnSteer: { supported: false } })).toBe(false);
+    expect(mod.canSameTurnSteer('claude-code', { sameTurnSteer: { supported: true } })).toBe(true);
+
+    await mod.prefetchDeviceCapabilities('dev-1');
+    expect(mod.canSameTurnSteer('claude-code', mod.getCachedCapabilities('claude-code', 'dev-1'))).toBe(true);
+    expect(mod.canSameTurnSteer('codex', mod.getCachedCapabilities('codex', 'dev-1'))).toBe(true);
+  });
+
+  it('rejects malformed sameTurnSteer capability payloads', async () => {
+    const getCapabilities = vi.fn(async (k: string) => caps(`local:${k}`));
+    const invoke = vi.fn(async (_deviceId: string, _channel: string, args: unknown[]) => ({
+      ...caps(`dev-1:${String(args[0])}`),
+      sameTurnSteer: 'yes',
+    }));
+    vi.stubGlobal('window', {
+      electronAPI: { maker: { getCapabilities }, deviceLink: { invoke } },
+    });
+    const mod = await import('@/hooks/useAgentCapabilities');
+
+    await mod.prefetchDeviceCapabilities('dev-1');
+    expect(mod.getCachedCapabilities('claude-code', 'dev-1')).toBeNull();
+  });
+
   it.each([undefined, true, false])('preserves remote effort capability marker %s without inferring legacy emptiness', async (effortsUnknown) => {
     const snapshot: Caps = {
       ...caps('dev-1:codex'),

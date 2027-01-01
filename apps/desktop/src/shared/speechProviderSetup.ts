@@ -23,6 +23,7 @@ const references: Record<Exclude<SpeechService, 'bailian'>, string[]> = {
 const bailianTokenPlanHosts = [
   'token-plan.cn-beijing.maas.aliyuncs.com',
   'token-plan.ap-southeast-1.maas.aliyuncs.com',
+  'token-plan.maas.qwencloudapi.com',
 ];
 const bailianWorkspaceHost = /^(?!token-plan\.)[a-z0-9-]+\.(cn-beijing|ap-southeast-1)\.maas\.aliyuncs\.com$/;
 
@@ -35,7 +36,7 @@ function bailianReferences(hostname: string): string[] {
   // Token Plan has its own model scope; it isn't a workspace. Its documented
   // Beijing TTS model uses the existing DashScope HTTP adapter, not CosyVoice.
   // https://help.aliyun.com/zh/model-studio/token-plan-multimodal-gen
-  if (hostname === 'token-plan.cn-beijing.maas.aliyuncs.com')
+  if (bailianTokenPlanHosts.includes(hostname))
     return ['qwen-audio-3.0-tts-plus'];
   const region = bailianWorkspaceHost.exec(hostname)?.[1];
   if (region === 'cn-beijing') return ['cosyvoice-v3-flash', 'cosyvoice-v3-plus'];

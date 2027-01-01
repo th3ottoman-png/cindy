@@ -77,16 +77,22 @@ const stamp = (d: Date): string =>
     .replace(/[-:]/g, '')
     .replace(/\.\d+Z$/, 'Z');
 
-function copyTree(src: string, dest: string, skipTop: (name: string) => boolean): void {
+function copyTree(
+  src: string,
+  dest: string,
+  skipTop: (name: string) => boolean,
+  skipNested: (baseName: string) => boolean = () => false,
+): void {
   fs.mkdirSync(dest, { recursive: true });
   for (const name of fs.readdirSync(src)) {
-    if (skipTop(name)) continue;
+    if (skipTop(name) || skipNested(name)) continue;
     const from = path.join(src, name);
     const st = fs.lstatSync(from);
     if (st.isSocket() || st.isFIFO()) continue;
     fs.cpSync(from, path.join(dest, name), {
       recursive: true,
       filter: (p) => {
+        if (p !== from && skipNested(path.basename(p))) return false;
         const s = fs.lstatSync(p);
         return !(s.isSocket() || s.isFIFO());
       },
@@ -153,14 +159,13 @@ export function createBackup(opts: CreateBackupOptions): {
     }
     if (fs.existsSync(paths.hermesHome)) {
       const isSqliteSidecar = (n: string): boolean => /\.db-(wal|shm)$/.test(n);
+      const isNestedSecretOrEphemeral = (n: string): boolean =>
+        HERMES_SECRET_FILES.includes(n) || n.includes('.bak-') || isSqliteSidecar(n);
       copyTree(
         paths.hermesHome,
         path.join(staging, 'hermes'),
-        (n) =>
-          HERMES_EXCLUDED.includes(n) ||
-          HERMES_SECRET_FILES.includes(n) ||
-          n.includes('.bak-') ||
-          isSqliteSidecar(n),
+        (n) => HERMES_EXCLUDED.includes(n),
+        isNestedSecretOrEphemeral,
       );
       // Hermes's own SQLite files (state.db, kanban.db, ...): replace the plain copy with a
       // consistent snapshot so a live WAL is never archived half-written.
@@ -208,6 +213,17 @@ export interface RestoreResult {
   restored: string[];
 }
 
+function assertSafeArchiveEntries(archive: string): void {
+  const listing = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' });
+  for (const rawLine of listing.split('\n')) {
+    const entry = rawLine.trim();
+    if (!entry) continue;
+    if (entry.startsWith('/') || entry.startsWith('\\') || entry.split(/[/\\]/).includes('..')) {
+      throw new Error(`unsafe backup archive entry: ${entry}`);
+    }
+  }
+}
+
 /** Restores each archived top-level entry; whatever it replaces is renamed to `<name>.pre-restore-<stamp>`. */
 export function restoreBackup(opts: RestoreBackupOptions): RestoreResult {
   const { paths } = opts;
@@ -215,6 +231,7 @@ export function restoreBackup(opts: RestoreBackupOptions): RestoreResult {
   const now = opts.now ?? new Date();
   const staging = fs.mkdtempSync(path.join(os.tmpdir(), 'cindy-restore-'));
   try {
+    assertSafeArchiveEntries(opts.archive);
     execFileSync('tar', ['-xzf', opts.archive, '-C', staging], { stdio: 'pipe' });
     const manifestPath = path.join(staging, 'manifest.json');
     if (!fs.existsSync(manifestPath)) throw new Error('not a Cindy backup: manifest.json missing');

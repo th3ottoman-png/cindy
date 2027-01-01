@@ -31,11 +31,19 @@ function isSameOrInside(candidate, parent) {
   );
 }
 
+function expandTilde(value, homeDir) {
+  if (value === '~') return homeDir;
+  if (value.startsWith('~/') || value.startsWith('~\\')) {
+    return path.join(homeDir, value.slice(2));
+  }
+  return value;
+}
+
 export function resolveDesktopDevHermesHome(env = process.env, homeDir = os.homedir()) {
   const dailyHome = path.resolve(homeDir, '.hermes');
   const configured = env?.HERMES_HOME?.trim();
   if (configured) {
-    const resolved = path.resolve(configured);
+    const resolved = path.resolve(expandTilde(configured, homeDir));
     if (!isSameOrInside(resolved, dailyHome)) return resolved;
   }
   return path.join(homeDir, DEFAULT_DESKTOP_DEV_HERMES_HOME);

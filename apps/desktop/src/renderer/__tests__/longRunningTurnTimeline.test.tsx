@@ -179,4 +179,48 @@ describe('LongRunningTurnTimeline container', () => {
     fireEvent.click(screen.getByTestId('long-running-turn-cancel'));
     expect(onCancel).toHaveBeenCalledTimes(2);
   });
+
+  it('bounds and scrolls the tool list, supports collapsing, and dismisses until the next turn', () => {
+    store.snap = {
+      agentStatus: { isRunning: false, startedAt: null },
+      turnStoppedByUser: false,
+      error: null,
+      recoverableError: null,
+      messages: [
+        { role: 'tool_use', toolUseId: 'a', toolName: 'read_file', createdAt: iso(START + 100) },
+        { role: 'tool_result', toolUseId: 'a', createdAt: iso(START + 600) },
+      ],
+    };
+    const { container } = render(
+      <LongRunningTurnTimeline sessionId="s1" onCancel={vi.fn()} longRunningAfterMs={0} />,
+    );
+    // Start a long-running turn first so the frame latches, then complete it.
+    store.snap.agentStatus = { isRunning: true, startedAt: START };
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    store.snap.agentStatus = { isRunning: false, startedAt: null };
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+
+    const list = screen.getByTestId('long-running-turn-spans');
+    expect(list.className).toContain('max-h-40');
+    expect(list.className).toContain('overflow-y-auto');
+
+    fireEvent.click(screen.getByTestId('long-running-turn-toggle'));
+    expect(container.querySelector('[data-testid="long-running-turn-spans"]')).toBeNull();
+    fireEvent.click(screen.getByTestId('long-running-turn-toggle'));
+    expect(container.querySelector('[data-testid="long-running-turn-spans"]')).not.toBeNull();
+
+    fireEvent.click(screen.getByTestId('long-running-turn-dismiss'));
+    expect(container.querySelector('[data-testid="long-running-turn-timeline"]')).toBeNull();
+
+    // A new turn resets dismissal.
+    store.snap.agentStatus = { isRunning: true, startedAt: START + 200_000 };
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+    });
+    expect(container.querySelector('[data-testid="long-running-turn-timeline"]')).not.toBeNull();
+  });
 });

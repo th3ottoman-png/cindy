@@ -159,7 +159,10 @@ describe.skipIf(!available)('remote agent with a real Claude Code', () => {
         getState: async () => ({ authenticated: true, identity: 'test', authSource: 'api-key' as const }),
         triggerLogin: async () => ({ authenticated: true }),
         logout: async () => {},
-        getAuthEnv: async () => ({ ANTHROPIC_API_KEY: 'fake-test-key' }),
+        getAuthEnv: async () => ({
+          ANTHROPIC_API_KEY: 'fake-test-key',
+          ENABLE_TOOL_SEARCH: 'false',
+        }),
       },
       runtimeConfig: { endpoint: proxyEndpoint },
       binaryPath: CLAUDE,
@@ -303,7 +306,7 @@ describe.skipIf(!available)('remote agent with a real Claude Code', () => {
   it.skipIf(process.platform === 'win32')('asks on this computer for commands that change things, but not for reads and read-only commands', { timeout: 120_000 }, async () => {
     const projectPath = path.join(root, 'project-default');
     steps = [
-      { name: 'mcp__cindy_exec__Read', input: { file_path: path.join(projectPath, 'hello.txt') } },
+      { name: 'mcp__cindy_exec__Read', input: { file_path: 'hello.txt' } },
       { name: 'mcp__cindy_exec__Bash', input: { command: 'ls', description: 'List files' } },
       { name: 'mcp__cindy_exec__Bash', input: { command: 'touch approved.txt', description: 'Create file' } },
       { name: 'mcp__cindy_exec__Bash', input: { command: 'touch denied.txt', description: 'Create file' } },

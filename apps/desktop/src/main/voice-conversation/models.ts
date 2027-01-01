@@ -95,6 +95,8 @@ function endpointProtocol(base: URL, modelId: string): SpeechProtocol | null {
     isQwenHttpModel(modelId)
   )
     return 'qwen-tts';
+  if (base.hostname === 'token-plan.maas.qwencloudapi.com' && isQwenAudioHttpModel(modelId))
+    return 'dashscope-tts';
   const workspace = /^[a-z0-9-]+\.(cn-beijing|ap-southeast-1)\.maas\.aliyuncs\.com$/.exec(
     base.hostname,
   );

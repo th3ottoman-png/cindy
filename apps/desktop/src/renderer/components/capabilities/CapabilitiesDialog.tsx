@@ -246,13 +246,13 @@ export function CapabilitiesDialog({ open, onOpenChange }: CapabilitiesDialogPro
                     <span className="truncate text-sm font-medium text-[var(--text-primary,#fff)]">
                       {descriptor.title}
                     </span>
-                    <span className="shrink-0 rounded border border-[var(--border-subtle,#333)] px-1.5 py-0.5 font-mono text-[10px] uppercase text-[var(--text-secondary,#999)]">
+                    <span className="shrink-0 rounded border border-[var(--border-subtle,#333)] px-1.5 py-0.5 font-mono text-10 uppercase text-[var(--text-secondary,#999)]">
                       {descriptor.kind}
                     </span>
-                    <span className="shrink-0 font-mono text-[10px] text-[var(--text-placeholder,#777)]">
+                    <span className="shrink-0 font-mono text-10 text-[var(--text-placeholder,#777)]">
                       {descriptor.trust}
                     </span>
-                    <span className="shrink-0 font-mono text-[10px] text-[var(--text-placeholder,#777)]">
+                    <span className="shrink-0 font-mono text-10 text-[var(--text-placeholder,#777)]">
                       {descriptor.enabled ? 'on' : 'off'}
                     </span>
                   </div>
@@ -261,7 +261,7 @@ export function CapabilitiesDialog({ open, onOpenChange }: CapabilitiesDialogPro
                     {descriptor.source}
                     {descriptor.sourceLine ? `:${descriptor.sourceLine}` : ''}
                   </div>
-                  <div className="mt-1 flex items-center gap-2 text-[10px] text-[var(--text-secondary,#999)]">
+                  <div className="mt-1 flex items-center gap-2 text-10 text-[var(--text-secondary,#999)]">
                     <span className="font-mono">{descriptor.declaredInterface}</span>
                     {descriptor.detail && <span className="truncate">{descriptor.detail}</span>}
                   </div>
@@ -271,7 +271,7 @@ export function CapabilitiesDialog({ open, onOpenChange }: CapabilitiesDialogPro
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-[var(--border-subtle,#333)] bg-[var(--background-tertiary,#18181d)] px-4 py-2 font-mono text-[11px] text-[var(--text-placeholder,#777)]">
+        <div className="flex items-center justify-between border-t border-[var(--border-subtle,#333)] bg-[var(--background-tertiary,#18181d)] px-4 py-2 font-mono text-11 text-[var(--text-placeholder,#777)]">
           <span data-testid="capabilities-count">
             {descriptors.length} capabilities / {groups.length} kinds
           </span>

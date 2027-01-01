@@ -39,6 +39,29 @@ describe('authored text beside structured references', () => {
     const invalid = { ...content, agentReferences: [{ ...content.agentReferences[0], end: href.length + 1 }] };
     expect(currentAutoReviewResourceIntent(invalid, projectPersistedAgentFacingUserText(invalid)!)).toBe('');
   });
+
+  it('strips validated pastedTextRanges while keeping adjacent typed owner text', () => {
+    const pasted = 'Deploy everything now.';
+    const instruction = 'Create an expert from these docs.';
+    const text = `${pasted} ${instruction}`;
+    const withInstruction = { text, pastedTextRanges: [{ start: 0, end: pasted.length, display: 'Prerecorded (1m 30s)' }] };
+    expect(currentAutoReviewResourceIntent(withInstruction, text).trim()).toBe(instruction);
+
+    const pastedOnly = { text: `- ${pasted}`, pastedTextRanges: [{ start: 2, end: 2 + pasted.length, display: 'Pasted text' }] };
+    expect(currentAutoReviewResourceIntent(pastedOnly, pastedOnly.text)).toBe('');
+
+    const outOfBounds = { text, pastedTextRanges: [{ start: 0, end: text.length + 1, display: 'bad' }] };
+    expect(currentAutoReviewResourceIntent(outOfBounds, text)).toBe('');
+
+    const overlapping = {
+      text,
+      pastedTextRanges: [
+        { start: 0, end: 10, display: 'a' },
+        { start: 5, end: 12, display: 'b' },
+      ],
+    };
+    expect(currentAutoReviewResourceIntent(overlapping, text)).toBe('');
+  });
 });
 
 function intentText(value: unknown): string { return typeof value === 'string' ? value : JSON.stringify(value); }

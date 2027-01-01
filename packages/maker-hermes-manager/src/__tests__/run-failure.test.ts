@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 import {
   attachHermesFailureDetail,
+  describeSuccessfulFallback,
   pickFailureLine,
   readHermesLogFailureLine,
   describeHermesRunFailure,
@@ -159,5 +160,36 @@ describe('attachHermesFailureDetail', () => {
   it('leaves the result untouched when no cause can be found', () => {
     const event = { type: 'result', exit_code: 1 };
     expect(attachHermesFailureDetail(event, makeHome({}))).toBe(event);
+  });
+});
+
+describe('fallback_model swap', () => {
+  // Real lines, Hermes 1.1.2, 2026-12-30 (ids shortened).
+  const LOG = [
+    '2026-12-30 17:22:52,620 WARNING [local-7] agent.conversation_loop: API call failed (attempt 3/3) error_type=NotFoundError provider=openrouter model=baidu/ernie:free summary=HTTP 404: This model is unavailable for free.',
+    '2026-12-30 17:22:52,969 INFO [local-7] agent.chat_completion_helpers: Fallback activated: baidu/ernie:free \u2192 mimo-v2.6-pro (tokenhub)',
+    '',
+  ].join('\n');
+  const before = new Date('2026-12-30T17:22:40').getTime();
+  const after = new Date('2026-12-30T17:30:00').getTime();
+
+  it('names the chosen model and its cause instead of only the backup error', () => {
+    const home = makeHome({ 'logs/agent.log': LOG });
+    const event = { type: 'result', exit_code: 1, error: 'HTTP 402: no such service' };
+    expect(attachHermesFailureDetail(event, home, { notBeforeMs: before })).toMatchObject({
+      error:
+        'baidu/ernie:free failed: HTTP 404: This model is unavailable for free. The backup model mimo-v2.6-pro also failed: HTTP 402: no such service',
+    });
+    // An older turn's swap explains nothing about this one.
+    expect(attachHermesFailureDetail(event, home, { notBeforeMs: after })).toEqual(event);
+  });
+
+  it('says so when the backup answered', () => {
+    const home = makeHome({ 'logs/agent.log': LOG });
+    const ok = { type: 'result', exit_code: 0 };
+    expect(describeSuccessfulFallback(ok, home, { notBeforeMs: before })).toContain(
+      'the backup model mimo-v2.6-pro wrote this reply',
+    );
+    expect(describeSuccessfulFallback(ok, home, { notBeforeMs: after })).toBeUndefined();
   });
 });

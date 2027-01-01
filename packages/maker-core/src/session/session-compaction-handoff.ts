@@ -182,10 +182,10 @@ export function extractPendingNextActions(messages: readonly HandoffMessage[]): 
     }
   }
 
-  if (pending.length === 0) {
-    pending.push('Proceed with next planned tasks according to roadmap.');
-  }
-
+  // No placeholder: fabricating a generic "Proceed with next planned tasks according
+  // to roadmap." made a fresh clean-slate session hallucinate unrequested coding work
+  // when handing off a completed research or discussion session. Callers that need a
+  // stand-in render it themselves.
   return pending.slice(0, 8);
 }
 
@@ -251,9 +251,13 @@ export function assembleHandoffPrompt(input: SessionHandoffInput): SessionHandof
     recentExcerpt ? recentExcerpt : null,
     recentExcerpt ? '' : null,
     '## Pending Next Actions',
-    ...pendingActions.map((a) => `- [ ] ${a}`),
+    ...(pendingActions.length > 0
+      ? pendingActions.map((a) => `- [ ] ${a}`)
+      : ['- None recorded.']),
     '',
-    'Please continue execution from these pending actions.',
+    pendingActions.length > 0
+      ? 'Please continue execution from these pending actions.'
+      : 'No pending actions were recorded. Briefly confirm you have this context and wait for the owner’s next instruction before taking action.',
   ].filter((line): line is string => line !== null);
 
   const rawPrompt = promptSections.join('\n');

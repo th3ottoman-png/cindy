@@ -74,7 +74,13 @@ export function AskExpertMenu({ sessionId }: { sessionId: string | null | undefi
     if (!experts) return undefined;
     let alive = true;
     void experts.list().then((list) => { if (alive) setEntries(list); }).catch(() => undefined);
-    const off = experts.onChanged((list) => setEntries(list));
+    const off = experts.onChanged((list) => {
+      if (Array.isArray(list)) {
+        if (alive) setEntries(list);
+      } else {
+        void experts.list().then((fresh) => { if (alive) setEntries(fresh); }).catch(() => undefined);
+      }
+    });
     return () => {
       alive = false;
       off();

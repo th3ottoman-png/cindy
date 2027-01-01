@@ -24,7 +24,7 @@ describe('CouncilReviewButton', () => {
     render(<CouncilReviewButton sessionId="s1" variant="header" />);
     const button = screen.getByTestId('council-review-button-header');
     expect(button.textContent).toContain('councilReview.button');
-    expect(button.getAttribute('title')).toBe('councilReview.buttonTooltip');
+    expect(button.getAttribute('aria-label')).toBe('councilReview.buttonTooltip');
   });
 
   it('renders the toolbar variant', () => {

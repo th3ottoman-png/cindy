@@ -110,6 +110,8 @@ describe('providers IPC', () => {
       },
     });
     await expect(harness.invoke(MAKER_INVOKE.PROVIDERS_LIST)).rejects.toThrow('untrusted sender');
+    await expect(harness.invoke(MAKER_INVOKE.PROVIDERS_UPSERT, {})).rejects.toThrow('untrusted sender');
+    await expect(harness.invoke(MAKER_INVOKE.PROVIDERS_REMOVE, 'x')).rejects.toThrow('untrusted sender');
     await expect(harness.invoke(MAKER_INVOKE.PROVIDERS_DISCOVER)).rejects.toThrow('untrusted sender');
     await expect(harness.invoke(MAKER_INVOKE.ROUTING_GET)).rejects.toThrow('untrusted sender');
     await expect(
@@ -155,5 +157,26 @@ describe('providers IPC', () => {
       { taskClass: 'summary', prompt: 'Summarise this.' },
       expect.objectContaining({ harnessDir: dir }),
     );
+  });
+
+  it('upserts and removes providers in providers.yaml', async () => {
+    const harness = new IpcHarness();
+    registerProvidersHandlers(harness, { file, assertTrusted: vi.fn() });
+
+    const added = (await harness.invoke(MAKER_INVOKE.PROVIDERS_UPSERT, {
+      id: 'my-local',
+      kind: 'lmstudio',
+      baseUrl: 'http://127.0.0.1:1234',
+      capabilities: { tools: true, vision: false, contextLength: 65536 },
+    })) as { providers: Array<{ id: string }>; issues: unknown[] };
+    expect(added.issues).toEqual([]);
+    expect(added.providers.map((p) => p.id)).toEqual(['my-local']);
+
+    const removed = (await harness.invoke(MAKER_INVOKE.PROVIDERS_REMOVE, 'my-local')) as {
+      providers: Array<{ id: string }>;
+      issues: unknown[];
+    };
+    expect(removed.issues).toEqual([]);
+    expect(removed.providers).toEqual([]);
   });
 });

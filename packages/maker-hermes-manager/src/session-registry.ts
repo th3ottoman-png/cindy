@@ -23,24 +23,20 @@ export interface HermesSessionRecord {
   model?: string;
   provider?: string;
   baseUrl?: string;
+  /** In memory only: never listed over RPC and never written to sessions.json. */
   apiKey?: string;
   permissionMode?: HermesPermissionMode;
   /**
-   * Route flags the Hermes session was created with. Hermes rejects a resume whose
-   * -m/--provider differ from the launch, so resumes replay these and a model
-   * change goes through `/model` instead (ROADMAP 1.8d). `permissionMode` is the
-   * mode the session was created under: Hermes keeps `--yolo` and `--safe-mode`
-   * sessions apart, so a flag change cannot resume it.
+   * What the Hermes session was created with. Hermes binds a session to its launch
+   * model, provider and key, so any difference means a fresh Hermes session
+   * (`routeKey`, see route-key.ts; a record without one predates it and counts as
+   * changed). `permissionMode` is the mode the session was created under: Hermes keeps
+   * `--yolo` and `--safe-mode` sessions apart, so a flag change cannot resume it.
    */
   launch?: {
-    model?: string;
-    provider?: string;
-    baseUrl?: string;
-    apiKey?: string;
+    routeKey?: string;
     permissionMode?: HermesPermissionMode;
   };
-  /** Model the Hermes session currently runs (launch model, then each `/model` switch). */
-  appliedModel?: string;
   /** Cindy context preamble; consumed by the daemon on the session's first turn. */
   preamble?: string;
   /** Per-run tool-calling cap (`--max-turns`), set at query/start (ROADMAP 3.9b). */
@@ -123,7 +119,7 @@ export class SessionRegistry {
   }
 
   list(): HermesSessionRecord[] {
-    return [...this.sessions.values()].map(({ ring: _ring, ...rec }) => rec);
+    return [...this.sessions.values()].map(({ ring: _ring, apiKey: _apiKey, ...rec }) => rec);
   }
 
   update(sessionId: string, patch: Partial<HermesSessionRecord>): void {

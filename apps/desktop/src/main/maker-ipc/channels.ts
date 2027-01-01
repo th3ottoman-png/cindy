@@ -65,6 +65,7 @@ export const MAKER_INVOKE = {
   SQUADS_RESOLVE_LAUNCH: 'maker:squads:resolve-launch',
   /** ROADMAP 12.5: read-only status of the agent CLIs (path, version, pin match). */
   RUNTIMES_LIST: 'maker:runtimes:list',
+  RUNTIMES_UPDATE_HERMES: 'maker:runtimes:update-hermes',
   /** ROADMAP 4.2b: list local extension plugins (~/.cindy-harness/plugins) with their load state. */
   EXT_PLUGINS_LIST: 'maker:ext-plugins:list',
   /** ROADMAP 4.2b: enable/disable one plugin; persists in plugins.json and applies at once. */
@@ -275,6 +276,12 @@ export const MAKER_INVOKE = {
   PROVIDERS_LIST: 'maker:providers:list',
   /** ROADMAP 2.2b: probe each providers.yaml endpoint for online/offline and models. */
   PROVIDERS_DISCOVER: 'maker:providers:discover',
+  /** Add or update a provider entry in ~/.cindy-harness/providers.yaml. */
+  PROVIDERS_UPSERT: 'maker:providers:upsert',
+  /** Remove a provider entry by id from ~/.cindy-harness/providers.yaml. */
+  PROVIDERS_REMOVE: 'maker:providers:remove',
+  /** Fetch live public OpenRouter models & pricing on demand. */
+  PROVIDERS_OPENROUTER_CATALOG: 'maker:providers:openrouter-catalog',
   /** ROADMAP 2.3a / 2.4b / 2.5b: routing.yaml routes, rules, and file issues (read-only). */
   ROUTING_GET: 'maker:routing:get',
   /** ROADMAP 2.5b: run an auxiliary task (e.g. summary) on its routed endpoint; never auto-substitutes. */

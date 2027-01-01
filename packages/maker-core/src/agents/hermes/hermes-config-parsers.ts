@@ -10,6 +10,8 @@ export interface HermesDefaultRoute {
   model?: string;
   provider?: string;
   baseUrl?: string;
+  /** Name of the env variable holding the key (never the key itself). */
+  keyEnv?: string;
 }
 
 export interface HermesFallbackModel {
@@ -72,6 +74,7 @@ export function parseHermesDefaultRoute(configYaml: string): HermesDefaultRoute 
       if (key === 'default') route.model = parsed;
       else if (key === 'provider') route.provider = parsed;
       else if (key === 'base_url') route.baseUrl = parsed;
+      else if (key === 'key_env') route.keyEnv = parsed;
       continue;
     }
     if (/^model\s*:(\s|#|$)/.test(rawLine)) {

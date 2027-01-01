@@ -16,6 +16,8 @@ import { ConfirmDialogProvider } from '@/components/ui/confirm-dialog-provider';
 
 const getBinaryVersion = vi.fn();
 const getState = vi.fn();
+const runtimesList = vi.fn();
+const updateHermes = vi.fn();
 const relaunchForHarnessUpdate = vi.fn();
 const anyActivityBlockingRelaunch = vi.fn();
 
@@ -53,6 +55,10 @@ describe('AboutSection agent binary versions', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getState.mockResolvedValue({ currentVersion: '0.84.4', restartRequired: false, official: { release: null }, upstream: { release: null }, operation: null });
+    runtimesList.mockResolvedValue({
+      runtimes: [{ id: 'hermes', version: '0.23.1', pinned: '0.22.7', matchesPin: false, health: 'ok', path: '/usr/local/bin/hermes' }],
+    });
+    updateHermes.mockResolvedValue({ ok: true, version: '0.23.2' });
     anyActivityBlockingRelaunch.mockResolvedValue(false);
     HTMLElement.prototype.scrollIntoView = vi.fn();
     (window as unknown as { electronAPI: unknown }).electronAPI = {
@@ -60,6 +66,7 @@ describe('AboutSection agent binary versions', () => {
       anyActivityBlockingRelaunch,
       maker: {
         piKernel: { getState },
+        runtimes: { list: runtimesList, updateHermes },
         agent: {
           getBinaryVersion,
         },
@@ -267,5 +274,21 @@ describe('AboutSection agent binary versions', () => {
     fireEvent.click(screen.getByRole('button', { name: 'settings.about.harnessUpdateCancel' }));
     await waitFor(() => expect(anyActivityBlockingRelaunch).toHaveBeenCalled());
     expect(relaunchForHarnessUpdate).not.toHaveBeenCalled();
+  });
+
+  it('renders Hermes version from runtimes.list and runs updateHermes after confirmation', async () => {
+    mockOnline({});
+    renderRows();
+    await screen.findByText('0.23.1');
+    expect(screen.getByText('Hermes version')).toBeTruthy();
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'settings.about.harnessManage Hermes' }), {
+      key: 'ArrowDown',
+    });
+    await screen.findByRole('menu');
+    fireEvent.click(screen.getByRole('menuitem', { name: /Update Hermes/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Update Hermes' }));
+
+    await waitFor(() => expect(updateHermes).toHaveBeenCalledOnce());
   });
 });

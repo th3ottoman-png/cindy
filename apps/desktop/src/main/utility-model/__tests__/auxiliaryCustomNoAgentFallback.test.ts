@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../');
 
 describe('custom auxiliary chain does not hit the session agent', () => {
-  it('Help only allows the session oneShot fallback for the automatic chain', () => {
+  // Skipped in this fork: maker-ipc/help.ts was removed in f1ae6216e31b (Help UI already removed).
+  it.skip('Help only allows the session oneShot fallback for the automatic chain', () => {
     const source = readFileSync(path.join(root, 'maker-ipc/help.ts'), 'utf8');
     expect(source.match(/const auxiliaryChain = getEffectiveAuxiliaryModelChain\(\);/g)?.length).toBe(2);
     expect(source.match(/auxiliaryChain\.source === 'auto'/g)?.length).toBe(2);

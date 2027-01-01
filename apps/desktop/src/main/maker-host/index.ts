@@ -74,7 +74,8 @@ import { LspServerPool } from '@cindy/mcps';
 import { effectiveXdGatewayBaseUrl } from '../model-access/effectiveEndpoint.js';
 import { listCustomMcpRuntimeGenerations } from './custom-mcp-store.js';
 
-import { createMessage } from '../localDb/ipc/messages.js';
+import { createMessage, listMessagesForAgentHandoff } from '../localDb/ipc/messages.js';
+import { buildHandoffText } from '../maker-ipc/agentHandoff.js';
 import { createCindyMakeMcpProvider } from '../cindy-make/mcpProvider.js';
 import { captureMakeHistoryStore } from '../cindy-make/historyOwner.js';
 import { captureMakeHistoryCompletion } from '../cindy-make/historyCapture.js';
@@ -225,6 +226,7 @@ import {
   listHermesMcpServers,
   removeHermesMcpServer,
   resolveHermesBridgeShimPath,
+  hermesRouteEnv,
   resolveHermesHome,
   resolveHermesManagerBundlePath,
   setHermesMcpServer,
@@ -2911,6 +2913,15 @@ export function getMaker(): Maker {
         binaryPath: bundlePath,
         resolveHermesManagerSocketPath: () => hermesManagerSocketPath(),
         resolveHermesHome: () => resolveHermesHome(),
+        resolveHermesRouteEnv: () => hermesRouteEnv(),
+        resolveHermesHistoryHandoff: async (sessionId) => {
+          const history = await listMessagesForAgentHandoff(sessionId);
+          // The message being sent is already stored; it follows the handoff as itself.
+          while (history.at(-1)?.role === 'user') history.pop();
+          const source = history.filter((message) => message.role !== 'error');
+          if (!source.some((message) => message.role === 'assistant')) return null;
+          return buildHandoffText(source, { fromLabel: 'Hermes', toLabel: 'Hermes', sessionId });
+        },
         // ROADMAP 1.13c: the shared Auto-review reviewer, used only in a Hermes `auto` session.
         reviewAutoPermissionAction,
         // Cindy tools inside Hermes (1.5b-3): per-session bridge identity + frozen

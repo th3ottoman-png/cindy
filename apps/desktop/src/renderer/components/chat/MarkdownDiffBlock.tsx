@@ -224,7 +224,7 @@ export function MarkdownDiffBlock({ raw }: MarkdownDiffBlockProps) {
             </span>
 
             {/* Addition & deletion statistics */}
-            <div className="flex items-center gap-1.5 shrink-0 ml-1 font-mono text-[11px]">
+            <div className="flex items-center gap-1.5 shrink-0 ml-1 font-mono text-11">
               {parsed.additions > 0 && (
                 <span
                   data-testid="diff-stat-additions"
@@ -255,7 +255,7 @@ export function MarkdownDiffBlock({ raw }: MarkdownDiffBlockProps) {
                 aria-pressed={viewMode === 'unified'}
                 title="Unified view"
                 className={cn(
-                  'flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer',
+                  'flex items-center gap-1 px-1.5 py-0.5 rounded text-11 font-medium transition-colors cursor-pointer',
                   viewMode === 'unified'
                     ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-2xs'
                     : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]',
@@ -271,7 +271,7 @@ export function MarkdownDiffBlock({ raw }: MarkdownDiffBlockProps) {
                 aria-pressed={viewMode === 'split'}
                 title="Split (side-by-side) view"
                 className={cn(
-                  'flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-medium transition-colors cursor-pointer',
+                  'flex items-center gap-1 px-1.5 py-0.5 rounded text-11 font-medium transition-colors cursor-pointer',
                   viewMode === 'split'
                     ? 'bg-[var(--surface-elevated)] text-[var(--text-primary)] shadow-2xs'
                     : 'text-[var(--text-tertiary)] hover:text-[var(--text-secondary)]',

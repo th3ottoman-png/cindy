@@ -45,6 +45,8 @@ export interface SessionHandoffSources {
   workingDir?: string | null;
   /** Title of the session being handed off (breadcrumb only). */
   sessionTitle?: string | null;
+  /** Brief summary of what the outgoing session asked and concluded (optional). */
+  conversationSummary?: string | null;
   /** ISO timestamp; defaults to now. Tests pass a fixed value. */
   generatedAt?: string;
 }
@@ -375,6 +377,7 @@ export function assembleSessionHandoff(
   const constraints = redactSecrets(sections.constraints);
   const questionsBody = redactSecrets(sections.questions);
   const stepsBody = redactSecrets(sections.nextSteps);
+  const summaryText = redactSecrets((sources.conversationSummary ?? '').trim());
   const diffText = redactSecrets((sources.gitDiff ?? '').trim());
   const fileBullets = renderBullets(
     files.map((f) => redactSecrets(f)),
@@ -413,11 +416,26 @@ export function assembleSessionHandoff(
   const titleLine = redactSecrets((sources.sessionTitle ?? '').trim());
   const generatedAt = sources.generatedAt ?? new Date().toISOString();
 
-  // Budget: measure the fixed frame (everything except the four fitted bodies)
+  const hasPendingNextSteps = stepItems.length > 0 || stepsBody.length > 0;
+  const introLines = hasPendingNextSteps
+    ? [
+        'You are a fresh session taking over this work. Everything you need to continue is',
+        'below. Continue the task directly from the state described here: do not ask the',
+        'owner questions that this handoff already answers.',
+      ]
+    : [
+        'You are a fresh session carrying forward context from a previous conversation.',
+        'No pending next steps were recorded. Do not start building, editing files, or',
+        'taking unrequested action — briefly confirm you have this context and wait for',
+        'the owner\'s next instruction.',
+      ];
+
+  // Budget: measure the fixed frame (everything except the fitted bodies)
   // exactly by rendering it once with empty bodies, then allocate the remainder
   // in priority order — what cannot be re-derived is kept longest.
   const render = (bodies: {
     constraints: string;
+    summary: string;
     questionsBody: string;
     stepsBody: string;
     diff: string;
@@ -432,14 +450,15 @@ export function assembleSessionHandoff(
       CLEAN_SLATE_HANDOFF_MARKER,
       '# Session handoff — clean slate',
       '',
-      'You are a fresh session taking over this work. Everything you need to continue is',
-      'below. Continue the task directly from the state described here: do not ask the',
-      'owner questions that this handoff already answers.',
+      ...introLines,
       '',
       `- Working directory: ${dirLine}`,
       `- Handoff generated: ${generatedAt}`,
       ...(titleLine ? [`- Handoff from session: ${titleLine}`] : []),
       '',
+      ...(bodies.summary
+        ? ['## Session context', '', bodies.summary, '']
+        : []),
       '## 1. Active decisions and architecture constraints',
       '',
       // Constraints first: they are the thing a fresh session must not violate.
@@ -464,28 +483,31 @@ export function assembleSessionHandoff(
     ].join('\n');
   };
 
-  const emptyBodies = { constraints: '', questionsBody: '', stepsBody: '', diff: '' };
+  const emptyBodies = { constraints: '', summary: '', questionsBody: '', stepsBody: '', diff: '' };
   const frameBytes = new TextEncoder().encode(render(emptyBodies)).length;
   // The reserve covers the diff block's header and fence plus truncation markers.
   let remaining = Math.max(0, maxPromptTokens * 4 - frameBytes - 128);
 
   // Allocation priority: what cannot be re-derived is kept longest — constraints
-  // (settled decisions), then open questions, then next steps; the diff is trimmed
-  // first because git can regenerate it from the file list above it.
+  // (settled decisions), then session context summary, then open questions, then next
+  // steps; the diff is trimmed first because git can regenerate it from the file list above it.
   const wants: Array<[keyof typeof emptyBodies, string, string, number]> = [
     ['constraints', constraintsBody, 'handoff section', maxSynthesisChars],
+    ['summary', summaryText, 'session context', maxSynthesisChars],
     ['questionsBody', questionsBody, 'handoff section', maxSynthesisChars],
     ['stepsBody', stepsBody, 'handoff section', maxSynthesisChars],
     ['diff', diffText, 'diff', maxDiffChars],
   ];
   const kept: Record<keyof typeof emptyBodies, string> = {
     constraints: '',
+    summary: '',
     questionsBody: '',
     stepsBody: '',
     diff: '',
   };
   const cut: Record<keyof typeof emptyBodies, boolean> = {
     constraints: false,
+    summary: false,
     questionsBody: false,
     stepsBody: false,
     diff: false,
@@ -515,7 +537,7 @@ export function assembleSessionHandoff(
     tokenCount: estimateHandoffTokens(finalPrompt),
     truncated: {
       diff: cut.diff,
-      synthesis: cut.constraints || cut.questionsBody || cut.stepsBody,
+      synthesis: cut.constraints || cut.summary || cut.questionsBody || cut.stepsBody,
       payload: finalPrompt !== prompt,
     },
   };

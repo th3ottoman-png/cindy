@@ -52,7 +52,7 @@ export function PromptStructurerButtonView({
         onClick={onRefine}
         className="flex items-center gap-1 rounded-md border border-[var(--border-default)] bg-[var(--surface-hover)] px-2 py-0.5 text-11 font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--surface-active)] hover:text-[var(--text-primary)] disabled:opacity-40 disabled:cursor-not-allowed"
       >
-        <span aria-hidden="true" className="shrink-0 text-amber-500 font-bold">
+        <span aria-hidden="true" className="shrink-0 text-amber-500 font-semibold">
           ✨
         </span>
         <span>

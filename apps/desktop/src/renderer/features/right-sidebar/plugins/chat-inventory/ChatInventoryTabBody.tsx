@@ -12,6 +12,7 @@ import {
   Hash,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Tip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { makerChatStore } from '@/lib/makerChatStore';
 import {
@@ -116,21 +117,23 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
           <Boxes className="h-4 w-4 text-primary" />
           <span className="font-semibold text-sm">Chat Inventory</span>
         </div>
-        <button
-          type="button"
-          onClick={() => void fetchInventory()}
-          disabled={loading}
-          className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-          title="Refresh inventory"
-        >
-          <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
-        </button>
+        <Tip text="Refresh inventory">
+          <button
+            type="button"
+            onClick={() => void fetchInventory()}
+            disabled={loading}
+            className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+            aria-label="Refresh inventory"
+          >
+            <RefreshCw className={cn('h-3.5 w-3.5', loading && 'animate-spin')} />
+          </button>
+        </Tip>
       </div>
 
       <div className="flex-1 overflow-y-auto p-3 space-y-4">
         {/* Token & Context Breakdown Card */}
         <div className="rounded-lg border border-border/70 bg-card/60 p-3 shadow-xs">
-          <div className="flex items-center justify-between text-[11px] font-medium text-muted-foreground mb-2">
+          <div className="flex items-center justify-between text-11 font-medium text-muted-foreground mb-2">
             <span className="flex items-center gap-1.5">
               <Cpu className="h-3.5 w-3.5 text-primary" />
               Context & Token Utilization
@@ -154,7 +157,7 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
             />
           </div>
 
-          <div className="grid grid-cols-3 gap-2 text-center text-[10px] mt-2 pt-2 border-t border-border/40 font-mono">
+          <div className="grid grid-cols-3 gap-2 text-center text-10 mt-2 pt-2 border-t border-border/40 font-mono">
             <div>
               <div className="text-muted-foreground">Prompt</div>
               <div className="font-semibold text-foreground">{tokens.promptTokens.toLocaleString()}</div>
@@ -172,7 +175,7 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
 
         {/* Tools Invoked Section */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-muted-foreground px-1">
+          <div className="flex items-center justify-between text-11 font-medium uppercase tracking-wider text-muted-foreground px-1">
             <span className="flex items-center gap-1">
               <Wrench className="h-3 w-3 text-primary" />
               Tools Invoked ({summary.totalToolCalls})
@@ -180,7 +183,7 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
           </div>
 
           {tools.length === 0 ? (
-            <div className="rounded border border-dashed border-border/60 p-3 text-center text-muted-foreground text-[11px]">
+            <div className="rounded border border-dashed border-border/60 p-3 text-center text-muted-foreground text-11">
               No tools invoked in this session yet.
             </div>
           ) : (
@@ -194,7 +197,7 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
                       className={cn(
-                        'rounded px-1.5 py-0.5 text-[9px] font-mono uppercase shrink-0',
+                        'rounded px-1.5 py-0.5 text-10 font-mono uppercase shrink-0',
                         t.category === 'file' && 'bg-blue-500/15 text-blue-400',
                         t.category === 'command' && 'bg-amber-500/15 text-amber-400',
                         t.category === 'mcp' && 'bg-purple-500/15 text-purple-400',
@@ -204,11 +207,11 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
                     >
                       {t.serverName || t.category}
                     </span>
-                    <span className="font-mono text-foreground truncate text-[11px]" title={t.name}>
+                    <span className="font-mono text-foreground truncate text-11" title={t.name}>
                       {t.name}
                     </span>
                   </div>
-                  <span className="ml-2 rounded-full bg-secondary/80 px-2 py-0.5 text-[10px] font-mono text-muted-foreground shrink-0">
+                  <span className="ml-2 rounded-full bg-secondary/80 px-2 py-0.5 text-10 font-mono text-muted-foreground shrink-0">
                     ×{t.count}
                   </span>
                 </div>
@@ -219,7 +222,7 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
 
         {/* Files Touched Section */}
         <div className="space-y-1.5">
-          <div className="flex items-center justify-between text-[11px] font-medium uppercase tracking-wider text-muted-foreground px-1">
+          <div className="flex items-center justify-between text-11 font-medium uppercase tracking-wider text-muted-foreground px-1">
             <span className="flex items-center gap-1">
               <FileText className="h-3 w-3 text-primary" />
               Files Touched ({files.length})
@@ -227,7 +230,7 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
           </div>
 
           {files.length === 0 ? (
-            <div className="rounded border border-dashed border-border/60 p-3 text-center text-muted-foreground text-[11px]">
+            <div className="rounded border border-dashed border-border/60 p-3 text-center text-muted-foreground text-11">
               No files read or modified in this session yet.
             </div>
           ) : (
@@ -241,7 +244,7 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
                   <div className="flex items-center gap-1.5 min-w-0">
                     <span
                       className={cn(
-                        'rounded px-1.5 py-0.5 text-[9px] font-mono uppercase shrink-0',
+                        'rounded px-1.5 py-0.5 text-10 font-mono uppercase shrink-0',
                         f.action === 'created' && 'bg-emerald-500/20 text-emerald-400',
                         f.action === 'modified' && 'bg-blue-500/20 text-blue-400',
                         f.action === 'read' && 'bg-muted text-muted-foreground',
@@ -249,28 +252,32 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
                     >
                       {f.action}
                     </span>
-                    <span className="font-mono text-foreground truncate text-[11px]" title={f.path}>
+                    <span className="font-mono text-foreground truncate text-11" title={f.path}>
                       {f.name}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => handleOpenFile(f.path)}
-                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                      title="Open file"
-                    >
-                      <FileText className="h-3 w-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleRevealFile(f.path)}
-                      className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
-                      title="Reveal in folder"
-                    >
-                      <FolderOpen className="h-3 w-3" />
-                    </button>
+                    <Tip text="Open file">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenFile(f.path)}
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label="Open file"
+                      >
+                        <FileText className="h-3 w-3" />
+                      </button>
+                    </Tip>
+                    <Tip text="Reveal in folder">
+                      <button
+                        type="button"
+                        onClick={() => handleRevealFile(f.path)}
+                        className="rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label="Reveal in folder"
+                      >
+                        <FolderOpen className="h-3 w-3" />
+                      </button>
+                    </Tip>
                   </div>
                 </div>
               ))}
@@ -280,7 +287,7 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
 
         {/* Skills & Connectors Section */}
         <div className="space-y-1.5">
-          <div className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground px-1">
+          <div className="text-11 font-medium uppercase tracking-wider text-muted-foreground px-1">
             <span className="flex items-center gap-1">
               <Sparkles className="h-3 w-3 text-primary" />
               Active Skills & Connectors
@@ -289,15 +296,15 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
 
           <div className="rounded-lg border border-border/60 bg-card/40 p-2.5 space-y-2">
             <div>
-              <div className="text-[10px] text-muted-foreground mb-1">Attached Skills</div>
+              <div className="text-10 text-muted-foreground mb-1">Attached Skills</div>
               {skills.length === 0 ? (
-                <div className="text-[11px] text-muted-foreground italic">None attached</div>
+                <div className="text-11 text-muted-foreground italic">None attached</div>
               ) : (
                 <div className="flex flex-wrap gap-1">
                   {skills.map((s) => (
                     <span
                       key={s}
-                      className="rounded bg-primary/10 border border-primary/20 px-2 py-0.5 font-mono text-[10px] text-primary"
+                      className="rounded bg-primary/10 border border-primary/20 px-2 py-0.5 font-mono text-10 text-primary"
                     >
                       {`@${s}`}
                     </span>
@@ -307,15 +314,15 @@ function ChatInventoryOverview({ ctx }: TabKindBodyProps) {
             </div>
 
             <div className="pt-2 border-t border-border/40">
-              <div className="text-[10px] text-muted-foreground mb-1">MCP Connectors</div>
+              <div className="text-10 text-muted-foreground mb-1">MCP Connectors</div>
               {connectors.length === 0 ? (
-                <div className="text-[11px] text-muted-foreground italic">None active</div>
+                <div className="text-11 text-muted-foreground italic">None active</div>
               ) : (
                 <div className="flex flex-wrap gap-1">
                   {connectors.map((c) => (
                     <span
                       key={c}
-                      className="rounded bg-secondary/80 border border-border/60 px-2 py-0.5 font-mono text-[10px] text-foreground"
+                      className="rounded bg-secondary/80 border border-border/60 px-2 py-0.5 font-mono text-10 text-foreground"
                     >
                       {c}
                     </span>
@@ -350,7 +357,7 @@ export function ChatInventoryTabBody(props: TabKindBodyProps) {
             aria-selected={view === tab.id}
             onClick={() => setView(tab.id)}
             className={cn(
-              'rounded-t px-2 py-1 text-[11px] font-medium',
+              'rounded-t px-2 py-1 text-11 font-medium',
               view === tab.id ? 'border-b-2 border-primary text-foreground' : 'text-muted-foreground hover:text-foreground',
             )}
           >

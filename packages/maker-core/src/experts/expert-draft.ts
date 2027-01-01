@@ -25,30 +25,12 @@ import matter from 'gray-matter';
 import { EXPERT_MEMORY_FILE } from './expert-memory';
 import { expertFormToMarkdown } from './expert-form';
 import { EXPERT_AGENTS, loadExpert, type ExpertAgent } from './expert-loader';
+import { EXPERT_DRAFT_LIMITS, type ExpertDraft } from './expert-draft-types.js';
+
+export { EXPERT_DRAFT_LIMITS, type ExpertDraft };
 
 /** Lowercase kebab-case folder name, 2–64 characters. */
 const DRAFT_SLUG = /^[a-z0-9][a-z0-9-]{1,63}$/;
-
-export const EXPERT_DRAFT_LIMITS = {
-  name: 80,
-  description: 300,
-  model: 120,
-  tags: 10,
-  tag: 40,
-  prompt: 20_000,
-} as const;
-
-export interface ExpertDraft {
-  slug: string;
-  name: string;
-  description: string;
-  /** Route name from routing.yaml, or a model id. Omitted: runs on whatever model the session uses. */
-  model?: string;
-  tags: string[];
-  memory: boolean;
-  /** The system prompt (body of expert.md). */
-  prompt: string;
-}
 
 export type ExpertDraftCheck = { ok: true; draft: ExpertDraft } | { ok: false; errors: string[] };
 

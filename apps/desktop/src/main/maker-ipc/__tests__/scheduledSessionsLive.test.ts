@@ -50,6 +50,7 @@ A code reviewer examines source code changes for correctness, security vulnerabi
           });
           sessionOnEventCb?.({ type: 'done' });
         }, 20);
+        return { accepted: true as const };
       },
     } as unknown as Session;
 

@@ -12,6 +12,7 @@ import { Users } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 
+import { Tip } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 import { CouncilReviewDialog } from './CouncilReviewDialog';
@@ -49,18 +50,19 @@ export function CouncilReviewButton({
 
   return (
     <>
-      <button
-        type="button"
-        data-testid={`council-review-button-${variant}`}
-        disabled={!enabled}
-        onClick={() => setOpen(true)}
-        title={t('councilReview.buttonTooltip')}
-        aria-label={t('councilReview.buttonTooltip')}
-        className={className}
-      >
-        <Users size={13} strokeWidth={1.75} className="shrink-0" />
-        <span>{t('councilReview.button')}</span>
-      </button>
+      <Tip text={t('councilReview.buttonTooltip')}>
+        <button
+          type="button"
+          data-testid={`council-review-button-${variant}`}
+          disabled={!enabled}
+          onClick={() => setOpen(true)}
+          aria-label={t('councilReview.buttonTooltip')}
+          className={className}
+        >
+          <Users size={13} strokeWidth={1.75} className="shrink-0" />
+          <span>{t('councilReview.button')}</span>
+        </button>
+      </Tip>
       <CouncilReviewDialog open={open} sessionId={sessionId} onOpenChange={setOpen} />
     </>
   );

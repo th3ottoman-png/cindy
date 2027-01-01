@@ -23,7 +23,7 @@ const FIXTURE = path.join(FIXTURE_DIR, 'fake-hermes.mjs');
  * move this constant) when the installed CLI moves. This is deliberately *not* the repo pin
  * (`HERMES_CLI_PINNED_VERSION`), which only moves once every pinned behaviour is re-probed.
  */
-const PARITY_CLI_VERSION = '0.23.0';
+const PARITY_CLI_VERSION = '1.1.2';
 
 const captures = fs
   .readdirSync(FIXTURE_DIR)

@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useSearchParams } from 'react-router-dom';
+import type { ProviderFileEndpointView } from '@cindy/model-providers';
 import {
   Check,
   ExternalLink,
@@ -17,8 +19,9 @@ import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { toast } from '@/lib/toast';
 import { cn } from '@/lib/utils';
-import { invalidateHermesModelCatalog } from '@/hooks/useHermesModelCatalog';
+import { comparableBaseUrl, invalidateHermesModelCatalog } from '@/hooks/useHermesModelCatalog';
 import { HarnessProvidersCard } from './HarnessProvidersCard';
+import { OpenRouterModelsDialog } from './OpenRouterModelsDialog';
 import {
   SETTINGS_CARD_CLASS,
   SETTINGS_ROW_CLASS,
@@ -56,10 +59,14 @@ interface HermesStatusData {
 
 export function HermesSection() {
   const { t } = useTranslation();
+  const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<HermesStatusData | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [selectedProvider, setSelectedProvider] = useState<string>('');
   const [selectedModel, setSelectedModel] = useState<string>('');
+  const [endpoints, setEndpoints] = useState<ProviderFileEndpointView[]>([]);
+  const [openRouterOpen, setOpenRouterOpen] = useState(false);
 
   // MCP server form state
   const [showAddServer, setShowAddServer] = useState(false);
@@ -68,16 +75,17 @@ export function HermesSection() {
   const [newServerTarget, setNewServerTarget] = useState('');
   const [addingServer, setAddingServer] = useState(false);
   const [togglingPlugin, setTogglingPlugin] = useState<string | null>(null);
-  const modelInitializedRef = useRef(false);
+  const routeInitializedRef = useRef(false);
 
   const loadStatus = useCallback(async () => {
     try {
       setLoading(true);
       const data = await window.electronAPI.maker.hermesConfig.getStatus();
       setStatus(data);
-      if (data.route?.model && !modelInitializedRef.current) {
-        setSelectedModel(data.route.model);
-        modelInitializedRef.current = true;
+      if (!routeInitializedRef.current && (data.route?.model || data.route?.provider)) {
+        setSelectedProvider(data.route.provider ?? '');
+        setSelectedModel(data.route.model ?? '');
+        routeInitializedRef.current = true;
       }
     } catch {
       toast.error('Failed to load Hermes status');
@@ -90,17 +98,65 @@ export function HermesSection() {
     void loadStatus();
   }, [loadStatus]);
 
+  // config.yaml spells a providers.yaml endpoint `custom` + base_url; show it by its own name.
+  useEffect(() => {
+    const url = status?.route?.baseUrl;
+    if (selectedProvider !== 'custom' || !url) return;
+    const match = endpoints.find((ep) => comparableBaseUrl(ep.baseUrl) === comparableBaseUrl(url));
+    if (match) setSelectedProvider(match.id);
+  }, [endpoints, selectedProvider, status?.route?.baseUrl]);
+
+  useEffect(() => {
+    if (searchParams.get('section') !== 'settings-hermes') return;
+    document.getElementById('settings-hermes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [searchParams]);
+
+  const selectedEndpoint = useMemo(
+    () => endpoints.find((ep) => ep.id === selectedProvider) ?? null,
+    [endpoints, selectedProvider],
+  );
+
+  const availableModels = useMemo(() => {
+    const set = new Set<string>();
+    if (selectedEndpoint) {
+      for (const m of selectedEndpoint.models) set.add(m);
+    }
+    if (selectedProvider === (status?.route?.provider ?? '')) {
+      for (const m of status?.models ?? []) set.add(m);
+    }
+    return [...set];
+  }, [selectedEndpoint, selectedProvider, status?.models, status?.route?.provider]);
+
+  const resolvedBaseUrl =
+    selectedEndpoint?.baseUrl ??
+    (selectedProvider === status?.route?.provider ? status?.route?.baseUrl : undefined);
+
+  const handleProviderChange = (nextProvider: string) => {
+    setSelectedProvider(nextProvider);
+    const nextEp = endpoints.find((ep) => ep.id === nextProvider);
+    if (nextEp && nextEp.models.length > 0) {
+      if (!nextEp.models.includes(selectedModel)) {
+        setSelectedModel(nextEp.models[0] ?? '');
+      }
+    } else if (nextProvider === status?.route?.provider && status.route.model) {
+      setSelectedModel(status.route.model);
+    }
+  };
+
   const handleSaveModel = async () => {
-    if (!status?.route?.provider || !selectedModel.trim()) return;
+    const provider = selectedProvider.trim();
+    const model = selectedModel.trim();
+    if (!provider || !model) return;
     try {
       setSaving(true);
       await window.electronAPI.maker.hermesConfig.setDefaultRoute({
-        model: selectedModel.trim(),
-        provider: status.route.provider,
-        baseUrl: status.route.baseUrl,
+        model,
+        provider,
+        ...(resolvedBaseUrl ? { baseUrl: resolvedBaseUrl } : {}),
       });
       invalidateHermesModelCatalog();
-      toast.success(t('chat.composer.hermesDefaultSuccess', { model: selectedModel }));
+      toast.success(t('chat.composer.hermesDefaultSuccess', { model }));
+      routeInitializedRef.current = false;
       await loadStatus();
     } catch {
       toast.error('Failed to update Hermes default model');
@@ -190,25 +246,49 @@ export function HermesSection() {
   };
 
   const currentModel = status?.route?.model ?? '';
-  const hasModelChanged = selectedModel.trim() !== currentModel && selectedModel.trim().length > 0;
+  const currentProvider = status?.route?.provider ?? '';
+  const hasModelChanged =
+    selectedModel.trim().length > 0 &&
+    selectedProvider.trim().length > 0 &&
+    (selectedModel.trim() !== currentModel || selectedProvider.trim() !== currentProvider);
   const configuredServers = Object.entries(status?.mcpServers ?? {});
 
   return (
     <div className="flex flex-col gap-[14px]">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <h2 className={SETTINGS_SECTION_TITLE_CLASS}>Hermes Harness</h2>
-        <Button
-          variant="secondary"
-          tone="quiet"
-          size="sm"
-          onClick={() => void loadStatus()}
-          disabled={loading}
-          className="h-8 gap-1.5 px-2 text-12 text-[var(--settings-section-desc)]"
-        >
-          <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
-          {t('common.refresh', 'Refresh')}
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setOpenRouterOpen(true)}
+            className="h-8 gap-1.5 px-2.5 text-12"
+          >
+            <ExternalLink size={13} />
+            OpenRouter Models
+          </Button>
+          <Button
+            variant="secondary"
+            tone="quiet"
+            size="sm"
+            onClick={() => void loadStatus()}
+            disabled={loading}
+            className="h-8 gap-1.5 px-2 text-12 text-[var(--settings-section-desc)]"
+          >
+            <RefreshCw size={13} className={cn(loading && 'animate-spin')} />
+            {t('common.refresh', 'Refresh')}
+          </Button>
+        </div>
       </div>
+
+      <OpenRouterModelsDialog
+        open={openRouterOpen}
+        onClose={() => setOpenRouterOpen(false)}
+        onApplied={() => {
+          routeInitializedRef.current = false;
+          void loadStatus();
+        }}
+      />
 
       <div className={SETTINGS_CARD_CLASS}>
         {/* Row 1: Home & Runtime Status */}
@@ -239,28 +319,51 @@ export function HermesSection() {
         <div className={SETTINGS_ROW_DIVIDER_CLASS} />
 
         {/* Row 2: Default Model Route */}
-        <div className={SETTINGS_ROW_CLASS}>
+        <div className={cn(SETTINGS_ROW_CLASS, 'flex-wrap gap-3')}>
           <div className="flex min-w-0 flex-col gap-1">
             <span className={SETTINGS_ROW_LABEL_CLASS}>Home Default Model</span>
             <span className={SETTINGS_ROW_HINT_CLASS}>
               Provider:{' '}
               <code className="font-mono text-[var(--text-primary)]">
-                {status?.route?.provider ?? 'none'}
+                {selectedProvider || currentProvider || 'none'}
               </code>
-              {status?.route?.baseUrl && (
-                <span className="ml-1 text-[var(--text-tertiary)]">({status.route.baseUrl})</span>
+              {resolvedBaseUrl && (
+                <span className="ml-1 text-[var(--text-tertiary)]">({resolvedBaseUrl})</span>
               )}
             </span>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            {status?.models && status.models.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              aria-label="Hermes default provider"
+              value={selectedProvider}
+              onChange={(e) => handleProviderChange(e.target.value)}
+              className="h-8 rounded-lg border border-[var(--settings-theme-card-border)] bg-[var(--settings-menu-bg)] px-2.5 text-12 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+            >
+              {currentProvider && !endpoints.some((ep) => ep.id === currentProvider) ? (
+                <option value={currentProvider}>{currentProvider}</option>
+              ) : null}
+              {endpoints.map((ep) => (
+                <option key={ep.id} value={ep.id}>
+                  {ep.id}
+                </option>
+              ))}
+              {!currentProvider && endpoints.length === 0 ? (
+                <option value="">No providers</option>
+              ) : null}
+            </select>
+
+            {availableModels.length > 0 ? (
               <select
+                aria-label="Hermes default model"
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
-                className="h-8 rounded-lg border border-[var(--settings-theme-card-border)] bg-[var(--settings-menu-bg)] px-2.5 text-12 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
+                className="h-8 max-w-52 rounded-lg border border-[var(--settings-theme-card-border)] bg-[var(--settings-menu-bg)] px-2.5 text-12 text-[var(--text-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--focus-ring)]"
               >
-                {status.models.map((m) => (
+                {selectedModel && !availableModels.includes(selectedModel) ? (
+                  <option value={selectedModel}>{selectedModel}</option>
+                ) : null}
+                {availableModels.map((m) => (
                   <option key={m} value={m}>
                     {m}
                   </option>
@@ -269,6 +372,7 @@ export function HermesSection() {
             ) : (
               <input
                 type="text"
+                aria-label="Hermes default model"
                 value={selectedModel}
                 onChange={(e) => setSelectedModel(e.target.value)}
                 placeholder="Model name"
@@ -290,7 +394,13 @@ export function HermesSection() {
         <div className={SETTINGS_ROW_DIVIDER_CLASS} />
 
         {/* Row 2b: Provider Registry (~/.cindy-harness/providers.yaml) */}
-        <HarnessProvidersCard />
+        <HarnessProvidersCard
+          onEndpointsChange={setEndpoints}
+          onSelectModel={(ep, modelId) => {
+            setSelectedProvider(ep.id);
+            setSelectedModel(modelId);
+          }}
+        />
 
         <div className={SETTINGS_ROW_DIVIDER_CLASS} />
 

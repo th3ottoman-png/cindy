@@ -16,7 +16,7 @@
 import * as path from 'node:path';
 
 import { parseFrontmatter } from '../agents/shared/customization-scanner.js';
-import { EXPERT_DRAFT_LIMITS, type ExpertDraft } from './expert-draft.js';
+import { EXPERT_DRAFT_LIMITS, type ExpertDraft } from './expert-draft-types.js';
 import { expertSlugFromName } from './expert-form.js';
 import type { ExpertAgent } from './expert-loader.js';
 

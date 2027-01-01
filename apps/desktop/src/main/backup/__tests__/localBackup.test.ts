@@ -50,6 +50,7 @@ function fixture(root: string): BackupPaths {
   fs.writeFileSync(path.join(paths.hermesHome, 'state.db-wal'), 'stale-wal-must-not-be-archived');
   fs.writeFileSync(path.join(paths.hermesHome, '.env'), 'DEEPSEEK_API_KEY=not-a-real-key');
   fs.writeFileSync(path.join(paths.hermesHome, 'auth.json'), '{"x":1}');
+  fs.writeFileSync(path.join(paths.hermesHome, 'skills', '.env'), 'NESTED_SECRET=1');
   fs.mkdirSync(path.join(paths.expertsDir, 'reviewer'), { recursive: true });
   fs.writeFileSync(
     path.join(paths.expertsDir, 'reviewer', 'expert.md'),

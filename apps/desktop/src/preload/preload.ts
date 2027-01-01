@@ -392,7 +392,7 @@ type VoiceInputModelSelectionWire = {
   asrProviderChain: VoiceInputProviderKind[];
   asrProviderChainSource: 'default' | 'configured';
   customAsr?: {
-    protocol: 'openai-realtime' | 'qwen-realtime';
+    protocol: 'openai-realtime' | 'qwen-realtime' | 'qwen-http-asr' | 'openai-http-transcriptions';
     websocketUrl: string;
     model: string;
   };
@@ -423,7 +423,7 @@ type VoiceInputModelSelectionPatchWire = {
   refinerProvider?: string | null;
   refinerModel?: string | null;
   customAsr?: {
-    protocol: 'openai-realtime' | 'qwen-realtime';
+    protocol: 'openai-realtime' | 'qwen-realtime' | 'qwen-http-asr' | 'openai-http-transcriptions';
     websocketUrl: string;
     model: string;
   } | null;
@@ -6427,6 +6427,8 @@ contextBridge.exposeInMainWorld('electronAPI', {
     runtimes: {
       list: (): Promise<{ runtimes: import('@cindy/maker-core/runtime-status').RuntimeStatus[] }> =>
         ipcRenderer.invoke('maker:runtimes:list'),
+      updateHermes: (): Promise<import('../main/maker-ipc/runtimes').HermesUpdateResult> =>
+        ipcRenderer.invoke('maker:runtimes:update-hermes'),
     },
     extPlugins: {
       list: (): Promise<import('../main/maker-ipc/extensionPlugins').ExtensionPluginListView> =>
@@ -6887,6 +6889,20 @@ contextBridge.exposeInMainWorld('electronAPI', {
         ipcRenderer.invoke('maker:providers:list'),
       discover: (): Promise<import('@cindy/maker-core/providers-discovery').EndpointProbe[]> =>
         ipcRenderer.invoke('maker:providers:discover'),
+      upsert: (
+        entry: {
+          id: string;
+          kind: import('@cindy/model-providers').ProviderFileKind;
+          baseUrl: string;
+          keyEnv?: string;
+          capabilities?: { tools?: boolean; vision?: boolean; contextLength?: number };
+        },
+      ): Promise<import('@cindy/maker-core/providers-file').ProviderFileResult> =>
+        ipcRenderer.invoke('maker:providers:upsert', entry),
+      remove: (id: string): Promise<import('@cindy/maker-core/providers-file').ProviderFileResult> =>
+        ipcRenderer.invoke('maker:providers:remove', id),
+      openRouterCatalog: (): Promise<import('@cindy/maker-core/openrouter-catalog').OpenRouterCatalogResult> =>
+        ipcRenderer.invoke('maker:providers:openrouter-catalog'),
       getRouting: (): Promise<import('@cindy/maker-core/routing-file').RoutingParseResult> =>
         ipcRenderer.invoke('maker:routing:get'),
       requestRoutedTaskText: (
@@ -6898,7 +6914,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
       getDefaultRoute: (): Promise<{ route: { model?: string; provider?: string; baseUrl?: string } }> =>
         ipcRenderer.invoke('maker:hermes-config:get-default-route'),
       setDefaultRoute: (
-        input: { model: string; provider: string; baseUrl?: string },
+        input: { model: string; provider?: string; baseUrl?: string },
       ): Promise<{ route: { model?: string; provider?: string; baseUrl?: string } }> =>
         ipcRenderer.invoke('maker:hermes-config:set-default-route', input),
       getFallbackModel: (): Promise<{

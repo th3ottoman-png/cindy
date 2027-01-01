@@ -1,7 +1,8 @@
 import type { IpcMain } from 'electron';
 import { execFile } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { readFileSync, realpathSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { join, resolve as resolvePath } from 'node:path';
 import {
   assembleHandoffPrompt,
   extractPendingNextActions,
@@ -69,11 +70,21 @@ export interface WorkingTreeState {
   modifiedFiles: string[];
 }
 
+function canonicalPath(p: string): string {
+  try {
+    return realpathSync(p);
+  } catch {
+    return resolvePath(p);
+  }
+}
+
 /**
  * Uncommitted tracked changes (`git diff HEAD`) plus `git status --porcelain`
- * paths, gathered with a timeout and capped buffer. A non-git directory or a
- * git failure yields an empty state, never a rejected handoff: the payload's
- * other sections still carry the work forward.
+ * paths, gathered with a timeout and capped buffer. A non-git directory, a
+ * directory whose only enclosing repo is `$HOME/.git` (e.g. dialogue workspaces
+ * under `~/Library/Application Support/...`), or a git failure yields an empty
+ * state, never a rejected handoff: the payload's other sections still carry the
+ * work forward.
  */
 export function gatherGitWorkingTree(workingDir: string): Promise<WorkingTreeState> {
   const run = (args: readonly string[]): Promise<string> =>
@@ -86,6 +97,12 @@ export function gatherGitWorkingTree(workingDir: string): Promise<WorkingTreeSta
       );
     });
   return (async () => {
+    const toplevel = (await run(['rev-parse', '--show-toplevel'])).trim();
+    if (!toplevel) return { gitDiff: '', modifiedFiles: [] };
+    const home = homedir();
+    if (home && canonicalPath(toplevel) === canonicalPath(home)) {
+      return { gitDiff: '', modifiedFiles: [] };
+    }
     const [status, gitDiff] = await Promise.all([
       run(['status', '--porcelain']),
       run(['diff', 'HEAD', '--no-color']),
@@ -96,6 +113,43 @@ export function gatherGitWorkingTree(workingDir: string): Promise<WorkingTreeSta
       .filter(Boolean);
     return { gitDiff, modifiedFiles };
   })();
+}
+
+function summarizeConversationForHandoff(messages: readonly HandoffMessage[]): string | undefined {
+  let latestUser = '';
+  let firstUser = '';
+  for (const m of messages) {
+    if (m.role !== 'user') continue;
+    const text = (m.content || m.text || '').trim();
+    if (!text) continue;
+    if (!firstUser) firstUser = text;
+    latestUser = text;
+  }
+
+  let latestAssistant = '';
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (!m || m.role !== 'assistant') continue;
+    const text = (m.content || m.text || '').trim();
+    if (!text) continue;
+    latestAssistant = text;
+    break;
+  }
+
+  const clip = (s: string, max: number): string =>
+    s.length > max ? `${s.slice(0, max).trimEnd()}…` : s;
+
+  const parts: string[] = [];
+  if (firstUser) {
+    parts.push(`Initial request:\n${clip(firstUser, 800)}`);
+  }
+  if (latestUser && latestUser !== firstUser) {
+    parts.push(`Latest owner message:\n${clip(latestUser, 600)}`);
+  }
+  if (latestAssistant) {
+    parts.push(`Latest assistant response:\n${clip(latestAssistant, 1600)}`);
+  }
+  return parts.length > 0 ? parts.join('\n\n') : undefined;
 }
 
 /**
@@ -281,6 +335,7 @@ export class SessionHandoffHost {
         ],
         pendingNextSteps,
         unresolvedQuestions: extractOpenQuestions(conversation),
+        conversationSummary: summarizeConversationForHandoff(conversation),
         workingDir: session.workingDir || null,
         sessionTitle: session.title || null,
       });

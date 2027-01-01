@@ -2,6 +2,7 @@ import { app, BrowserWindow, ipcMain } from 'electron';
 import path from 'node:path';
 
 import { throwIpcError } from '../utils/ipcValidate.js';
+import { assertTrustedAppRendererEvent } from '../security/trustedAppRenderer.js';
 import type { AppShortcutOverrides } from '../../shared/appShortcuts.js';
 import {
   AppShortcutStore,
@@ -72,7 +73,8 @@ export function registerAppShortcutIpc(): void {
     };
   });
 
-  ipcMain.handle('app-shortcuts:set-override', (_event, id: unknown, combo: unknown) => {
+  ipcMain.handle('app-shortcuts:set-override', (event, id: unknown, combo: unknown) => {
+    assertTrustedAppRendererEvent(event);
     const rejection = runStoreMutation(() => store.setOverride(id, combo));
     if (rejection) {
       throwIpcError('INVALID_PARAMS', rejectionMessage(rejection, id));
@@ -80,17 +82,20 @@ export function registerAppShortcutIpc(): void {
     return { overrides: store.getOverrides() };
   });
 
-  ipcMain.handle('app-shortcuts:clear-override', (_event, id: unknown) => {
+  ipcMain.handle('app-shortcuts:clear-override', (event, id: unknown) => {
+    assertTrustedAppRendererEvent(event);
     runStoreMutation(() => store.clearOverride(id));
     return { overrides: store.getOverrides() };
   });
 
-  ipcMain.handle('app-shortcuts:reset-all', () => {
+  ipcMain.handle('app-shortcuts:reset-all', (event) => {
+    assertTrustedAppRendererEvent(event);
     runStoreMutation(() => store.resetAll());
     return { overrides: store.getOverrides() };
   });
 
   ipcMain.on('app-shortcuts:set-recording', (event, active: unknown) => {
+    assertTrustedAppRendererEvent(event);
     setRecordingActive(active === true);
     // renderer 的 effect cleanup 在窗口直接销毁 / 渲染进程崩溃时不保证执行,
     // set-recording(false) 可能永远送不到 —— recordingActive 卡 true 会让重

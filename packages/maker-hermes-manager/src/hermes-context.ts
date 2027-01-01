@@ -18,7 +18,7 @@
 import * as fs from 'node:fs';
 import * as nodePath from 'node:path';
 
-import { parseHermesCustomProviders } from './hermes-config.js';
+import { parseHermesCustomProviders, parseHermesDefaultRoute } from './hermes-config.js';
 
 export interface HermesApiCallUsage {
   promptTokens: number;
@@ -68,15 +68,69 @@ function asRecord(value: unknown): Record<string, unknown> | undefined {
     : undefined;
 }
 
-/** `limit.context` of `<provider>.models.<model>` in a parsed models.dev cache. */
+function normalizeUrl(url?: string): string | undefined {
+  const trimmed = url?.trim().replace(/\/+$/, '').toLowerCase();
+  return trimmed || undefined;
+}
+
+function stripFreeSuffix(model: string): string {
+  return model.replace(/:free$/i, '');
+}
+
+function lookupModelInProviderEntry(
+  providerEntry: Record<string, unknown> | undefined,
+  model: string,
+): number | undefined {
+  const models = asRecord(providerEntry?.models);
+  if (!models) return undefined;
+  const candidates = [model];
+  const stripped = stripFreeSuffix(model);
+  if (stripped !== model) {
+    candidates.push(stripped);
+  } else {
+    candidates.push(`${model}:free`);
+  }
+  for (const candidate of candidates) {
+    const entry = asRecord(models[candidate]);
+    const context = asRecord(entry?.limit)?.context;
+    if (typeof context === 'number' && Number.isFinite(context) && context > 0) {
+      return context;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * `limit.context` of `<provider>.models.<model>` in a parsed models.dev cache.
+ * When `provider` is `'custom'` (or does not match a top-level key) and `baseUrl`
+ * is known, matches the provider entry whose `api` URL matches `baseUrl` (e.g.
+ * `https://openrouter.ai/api/v1` → `openrouter`). Also tolerates `:free` suffix
+ * differences between the configured model id and the models.dev entry.
+ */
 export function lookupModelsDevContextWindow(
   cache: unknown,
   provider: string,
   model: string,
+  baseUrl?: string,
 ): number | undefined {
-  const entry = asRecord(asRecord(asRecord(asRecord(cache)?.[provider])?.models)?.[model]);
-  const context = asRecord(entry?.limit)?.context;
-  return typeof context === 'number' && Number.isFinite(context) && context > 0 ? context : undefined;
+  const root = asRecord(cache);
+  if (!root || !model) return undefined;
+  if (provider) {
+    const direct = lookupModelInProviderEntry(asRecord(root[provider]), model);
+    if (direct !== undefined) return direct;
+  }
+  const normalizedBase = normalizeUrl(baseUrl);
+  if (normalizedBase) {
+    for (const value of Object.values(root)) {
+      const entry = asRecord(value);
+      if (!entry) continue;
+      if (typeof entry.api === 'string' && normalizeUrl(entry.api) === normalizedBase) {
+        const hit = lookupModelInProviderEntry(entry, model);
+        if (hit !== undefined) return hit;
+      }
+    }
+  }
+  return undefined;
 }
 
 function readTail(file: string, bytes: number): string | null {
@@ -98,8 +152,7 @@ function readTail(file: string, bytes: number): string | null {
 // models_dev_cache.json is ~6 MB; parse it once per file version.
 const modelsDevCache = new Map<string, { mtimeMs: number; size: number; data: unknown }>();
 
-function readModelsDevCache(home: string): unknown {
-  const file = nodePath.join(home, 'models_dev_cache.json');
+function readModelsDevCacheFile(file: string): unknown {
   try {
     const stat = fs.statSync(file);
     const cached = modelsDevCache.get(file);
@@ -112,34 +165,79 @@ function readModelsDevCache(home: string): unknown {
   }
 }
 
+function readModelsDevCache(home: string): unknown {
+  return (
+    readModelsDevCacheFile(nodePath.join(home, 'models_dev_cache.json')) ??
+    readModelsDevCacheFile(nodePath.join(home, '..', '..', 'models_dev_cache.json'))
+  );
+}
+
+const WARMED_CONTEXT_RE = /Model context warmed:\s+(\S+)\s+->\s+(\d+)\s+tokens\b/g;
+
+function parseWarmedContextWindow(tail: string, model?: string): number | undefined {
+  if (!model) return undefined;
+  const normalizedModel = stripFreeSuffix(model);
+  let match: RegExpExecArray | null;
+  let exactFound: number | undefined;
+  let baseFound: number | undefined;
+  WARMED_CONTEXT_RE.lastIndex = 0;
+  while ((match = WARMED_CONTEXT_RE.exec(tail)) !== null) {
+    const n = Number(match[2]);
+    if (!Number.isFinite(n) || n <= 0) continue;
+    if (match[1] === model) {
+      exactFound = n;
+    } else if (stripFreeSuffix(match[1]) === normalizedModel) {
+      baseFound = n;
+    }
+  }
+  return exactFound ?? baseFound;
+}
+
+function readHomeConfigYaml(home: string): string | null {
+  for (const candidate of [
+    nodePath.join(home, 'config.yaml'),
+    nodePath.join(home, '..', 'config.yaml'),
+    nodePath.join(home, '..', '..', 'config.yaml'),
+  ]) {
+    try {
+      if (fs.existsSync(candidate)) {
+        return fs.readFileSync(candidate, 'utf8');
+      }
+    } catch {
+      // keep trying parent candidates
+    }
+  }
+  return null;
+}
+
 /**
  * Context length from custom_providers in config.yaml when models.dev does not describe the model/provider.
+ *
+ * Never borrows an unrelated `custom_providers[0]` (such as a 65k local LM Studio entry)
+ * when the call targets a different `baseUrl` (such as OpenRouter).
  */
 export function lookupCustomProviderContextWindow(
   home: string,
   provider?: string,
   _model?: string,
+  baseUrl?: string,
 ): number | undefined {
   try {
-    const configPath = nodePath.join(home, 'config.yaml');
-    let configYaml: string | null = null;
-    if (fs.existsSync(configPath)) {
-      configYaml = fs.readFileSync(configPath, 'utf8');
-    } else {
-      const parentConfig = nodePath.join(home, '..', 'config.yaml');
-      if (fs.existsSync(parentConfig)) {
-        configYaml = fs.readFileSync(parentConfig, 'utf8');
-      }
-    }
+    const configYaml = readHomeConfigYaml(home);
     if (!configYaml) return undefined;
     const entries = parseHermesCustomProviders(configYaml);
     if (entries.length === 0) return undefined;
 
     if (provider && provider !== 'custom') {
       const match = entries.find((e) => e.name === provider);
-      if (match?.contextLength) return match.contextLength;
+      return match?.contextLength;
     }
-    if (entries[0]?.contextLength) {
+    const effectiveBaseUrl = normalizeUrl(baseUrl) ?? normalizeUrl(parseHermesDefaultRoute(configYaml).baseUrl);
+    if (effectiveBaseUrl) {
+      const match = entries.find((e) => normalizeUrl(e.baseUrl) === effectiveBaseUrl);
+      return match?.contextLength;
+    }
+    if (entries.length === 1 && entries[0]?.contextLength) {
       return entries[0].contextLength;
     }
     return undefined;
@@ -148,21 +246,45 @@ export function lookupCustomProviderContextWindow(
   }
 }
 
+export interface ReadTurnContextUsageOptions {
+  /** Session endpoint URL (e.g. `https://openrouter.ai/api/v1`) for resolving `provider=custom`. */
+  baseUrl?: string;
+  /** Session provider name if known before safe-mode rewriting to `custom`. */
+  provider?: string;
+}
+
 /**
  * The last API call's prompt size for `hermesSessionId` in `home`, with the
  * model's window when models.dev or custom_providers in config.yaml knows it.
  * Synchronous on purpose: the daemon calls it while forwarding the `result` event,
  * so the context-usage event it builds lands before that result without reordering the stream.
  */
-export function readTurnContextUsage(home: string, hermesSessionId: string): HermesTurnContextUsage | null {
+export function readTurnContextUsage(
+  home: string,
+  hermesSessionId: string,
+  options?: ReadTurnContextUsageOptions,
+): HermesTurnContextUsage | null {
   const tail = readTail(nodePath.join(home, 'logs', 'agent.log'), LOG_TAIL_BYTES);
   if (tail === null) return null;
   const call = parseLastApiCall(tail, hermesSessionId);
   if (!call) return null;
-  const modelsDevWindow = call.provider && call.model
-    ? lookupModelsDevContextWindow(readModelsDevCache(home), call.provider, call.model)
-    : undefined;
-  const contextWindow = modelsDevWindow ?? lookupCustomProviderContextWindow(home, call.provider, call.model);
+  const configYaml = readHomeConfigYaml(home);
+  const effectiveBaseUrl = options?.baseUrl ?? (configYaml ? parseHermesDefaultRoute(configYaml).baseUrl : undefined);
+  const cache = call.model ? readModelsDevCache(home) : undefined;
+  const modelsDevWindow =
+    call.model
+      ? (call.provider
+          ? lookupModelsDevContextWindow(cache, call.provider, call.model, effectiveBaseUrl)
+          : undefined) ??
+        (options?.provider && options.provider !== call.provider
+          ? lookupModelsDevContextWindow(cache, options.provider, call.model, effectiveBaseUrl)
+          : undefined)
+      : undefined;
+  const warmedWindow = parseWarmedContextWindow(tail, call.model);
+  const contextWindow =
+    modelsDevWindow ??
+    warmedWindow ??
+    lookupCustomProviderContextWindow(home, call.provider, call.model, effectiveBaseUrl);
   return { ...call, ...(contextWindow !== undefined ? { contextWindow } : {}) };
 }
 

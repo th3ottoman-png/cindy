@@ -4,7 +4,12 @@ import * as path from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { loadProvidersFile, parseProvidersYaml } from '../providers-file.js';
+import {
+  loadProvidersFile,
+  parseProvidersYaml,
+  removeProviderFromFile,
+  upsertProviderInFile,
+} from '../providers-file.js';
 
 const GOOD = `
 providers:
@@ -96,5 +101,225 @@ describe('loadProvidersFile', () => {
     } finally {
       fs.rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('upsertProviderInFile & removeProviderFromFile', () => {
+  it('adds, updates, and removes providers atomically without leaving tmp files', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'providers-rw-'));
+    try {
+      const file = path.join(dir, 'nested', 'providers.yaml');
+      const added = upsertProviderInFile(file, {
+        id: 'tokenhub',
+        kind: 'openai-compatible',
+        baseUrl: 'https://tokenhub.example/v1/',
+        keyEnv: 'TOKENHUB_API_KEY',
+        capabilities: { tools: true, vision: false, contextLength: 131072 },
+      });
+      expect(added.issues).toEqual([]);
+      expect(added.providers).toEqual([
+        {
+          id: 'tokenhub',
+          kind: 'openai-compatible',
+          baseUrl: 'https://tokenhub.example/v1',
+          keyEnv: 'TOKENHUB_API_KEY',
+          capabilities: { tools: true, vision: false, contextLength: 131072 },
+          local: false,
+        },
+      ]);
+
+      const updated = upsertProviderInFile(file, {
+        id: 'tokenhub',
+        kind: 'openai-compatible',
+        baseUrl: 'https://tokenhub-2.example/v1',
+        keyEnv: 'TOKENHUB_API_KEY',
+        capabilities: { tools: true, vision: true },
+      });
+      expect(updated.issues).toEqual([]);
+      expect(updated.providers).toHaveLength(1);
+      expect(updated.providers[0]!.baseUrl).toBe('https://tokenhub-2.example/v1');
+      expect(updated.providers[0]!.capabilities.vision).toBe(true);
+
+      const removed = removeProviderFromFile(file, 'tokenhub');
+      expect(removed.issues).toEqual([]);
+      expect(removed.providers).toEqual([]);
+
+      const leftover = fs.readdirSync(path.dirname(file)).filter((n) => n.endsWith('.tmp'));
+      expect(leftover).toEqual([]);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('rejects invalid entries (e.g. raw apiKey) without modifying the file', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'providers-bad-'));
+    try {
+      const file = path.join(dir, 'providers.yaml');
+      fs.writeFileSync(file, GOOD);
+      const before = fs.readFileSync(file, 'utf8');
+      const res = upsertProviderInFile(file, {
+        id: 'bad-one',
+        kind: 'openai-compatible',
+        baseUrl: 'https://api.example.com/v1',
+        apiKey: 'sk-secret',
+      });
+      expect(res.issues.length).toBeGreaterThan(0);
+      expect(res.providers.map((p) => p.id)).toEqual(['ollama-local', 'deepseek']);
+      expect(fs.readFileSync(file, 'utf8')).toBe(before);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('saving one provider leaves the rest of the file alone', () => {
+  const HAND_WRITTEN = `# my own note at the top
+version: 1
+providers:
+  # the good one
+  - id: good
+    kind: openai-compatible
+    baseUrl: https://good.example/v1 # EU region
+    # paid plan, renews in March
+    keyEnv: GOOD_API_KEY
+    label: Work account
+    capabilities: { tools: true, vision: false }
+
+  # still fixing this one
+  - id: typo-entry
+    kind: openai-compatable
+    baseUrl: https://typo.example/v1
+  - id: last
+    kind: ollama
+    baseUrl: http://127.0.0.1:11434
+    capabilities:
+      tools: true # needed for agents
+      vision: false
+# the end
+`;
+  const NEW_ENTRY = {
+    id: 'new',
+    kind: 'openai-compatible',
+    baseUrl: 'https://new.example/v1',
+    keyEnv: 'NEW_API_KEY',
+    capabilities: { tools: true, vision: false, contextLength: 1000 },
+  };
+
+  function withFile(text: string, run: (file: string, read: () => string) => void): void {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'providers-keep-'));
+    try {
+      const file = path.join(dir, 'providers.yaml');
+      fs.writeFileSync(file, text);
+      run(file, () => fs.readFileSync(file, 'utf8'));
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+  const linesOf = (text: string) => text.split('\n');
+
+  it('adds a provider after the last one and keeps every existing line', () => {
+    withFile(HAND_WRITTEN, (file, read) => {
+      const res = upsertProviderInFile(file, NEW_ENTRY);
+      expect(res.issues).toEqual([]);
+      expect(res.providers.map((p) => p.id)).toEqual(['good', 'last', 'new']);
+      const added = linesOf(read()).filter((line) => !linesOf(HAND_WRITTEN).includes(line));
+      expect(added).toEqual([
+        '  - id: new',
+        '    baseUrl: https://new.example/v1',
+        '    keyEnv: NEW_API_KEY',
+        '      tools: true',
+        '      contextLength: 1000',
+      ]);
+      let at = -1;
+      for (const line of linesOf(HAND_WRITTEN)) {
+        at = linesOf(read()).indexOf(line, line === '' ? 0 : at + 1);
+        expect(at).toBeGreaterThanOrEqual(0);
+      }
+      // The file's own problem is still there to be shown, not silently deleted.
+      expect(loadProvidersFile(file).issues.map((i) => i.entry)).toEqual(['typo-entry']);
+    });
+  });
+
+  it('changes only the edited fields of a provider', () => {
+    withFile(HAND_WRITTEN, (file, read) => {
+      const res = upsertProviderInFile(file, {
+        id: 'good',
+        kind: 'openai-compatible',
+        baseUrl: 'https://good-2.example/v1',
+        keyEnv: 'GOOD_API_KEY',
+        capabilities: { tools: true, vision: false },
+      });
+      expect(res.issues).toEqual([]);
+      expect(read()).toBe(HAND_WRITTEN.replace('https://good.example/v1 #', 'https://good-2.example/v1 #'));
+    });
+  });
+
+  it('edits capabilities in both layouts, and adds or drops the key name', () => {
+    withFile(HAND_WRITTEN, (file, read) => {
+      upsertProviderInFile(file, {
+        id: 'good',
+        kind: 'openai-compatible',
+        baseUrl: 'https://good.example/v1',
+        capabilities: { tools: true, vision: true },
+      });
+      upsertProviderInFile(file, {
+        id: 'last',
+        kind: 'ollama',
+        baseUrl: 'http://127.0.0.1:11434',
+        keyEnv: 'LAST_KEY',
+        capabilities: { tools: false, vision: false, contextLength: 4096 },
+      });
+      const { providers } = loadProvidersFile(file);
+      expect(providers.find((p) => p.id === 'good')).toMatchObject({
+        capabilities: { tools: true, vision: true },
+      });
+      expect(providers.find((p) => p.id === 'good')).not.toHaveProperty('keyEnv');
+      expect(providers.find((p) => p.id === 'last')).toMatchObject({
+        keyEnv: 'LAST_KEY',
+        capabilities: { tools: false, vision: false, contextLength: 4096 },
+      });
+      for (const kept of ['# paid plan, renews in March', 'label: Work account', 'tools: false # needed for agents', 'id: typo-entry']) {
+        expect(read()).toContain(kept);
+      }
+    });
+  });
+
+  it('removes one provider and keeps the rest, comments included', () => {
+    withFile(HAND_WRITTEN, (file, read) => {
+      const res = removeProviderFromFile(file, 'last');
+      expect(res.issues).toEqual([]);
+      expect(read()).toBe(
+        HAND_WRITTEN.replace(/ {2}- id: last\n[\s\S]*vision: false\n(?=# the end)/, ''),
+      );
+    });
+  });
+
+  it('empties the list and fills it again', () => {
+    withFile('# mine\nproviders:\n- id: only\n  kind: ollama\n  baseUrl: http://127.0.0.1:11434\n', (file, read) => {
+      expect(removeProviderFromFile(file, 'only').issues).toEqual([]);
+      expect(loadProvidersFile(file)).toEqual({ providers: [], issues: [] });
+      expect(upsertProviderInFile(file, NEW_ENTRY).providers.map((p) => p.id)).toEqual(['new']);
+      expect(read()).toContain('# mine');
+    });
+  });
+
+  it('keeps Windows line endings and the file mode', () => {
+    withFile(HAND_WRITTEN.replace(/\n/g, '\r\n'), (file, read) => {
+      fs.chmodSync(file, 0o600);
+      expect(upsertProviderInFile(file, NEW_ENTRY).issues).toEqual([]);
+      expect(read().replace(/\r\n/g, '')).not.toContain('\n');
+      expect(fs.statSync(file).mode & 0o777).toBe(0o600);
+    });
+  });
+
+  it('refuses, and writes nothing, when it cannot edit the layout safely', () => {
+    const inline = 'providers: [{ id: good, kind: ollama, baseUrl: "http://127.0.0.1:11434" }] # mine\n';
+    withFile(inline, (file, read) => {
+      const saved = upsertProviderInFile(file, NEW_ENTRY);
+      expect(saved.issues[0]?.message).toContain('by hand');
+      expect(saved.providers.map((p) => p.id)).toEqual(['good']);
+      expect(removeProviderFromFile(file, 'good').issues).toHaveLength(1);
+      expect(read()).toBe(inline);
+    });
   });
 });

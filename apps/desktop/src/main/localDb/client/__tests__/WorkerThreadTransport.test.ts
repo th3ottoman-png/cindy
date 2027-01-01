@@ -217,6 +217,7 @@ describe('WorkerThreadTransport', () => {
           codex_history_has_product_prompt INTEGER,
           parent_session_id TEXT,
           forked_at_message_id TEXT,
+          agent_device_id TEXT,
           created_at INTEGER NOT NULL,
           updated_at INTEGER NOT NULL
         )`,

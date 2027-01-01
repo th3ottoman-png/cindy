@@ -262,7 +262,7 @@ type VoiceInputModelSelectionResultData = {
     asrProviderChain: VoiceInputProviderKindData[];
     asrProviderChainSource: 'default' | 'configured';
     customAsr?: {
-      protocol: 'openai-realtime' | 'qwen-realtime';
+      protocol: 'openai-realtime' | 'qwen-realtime' | 'qwen-http-asr' | 'openai-http-transcriptions';
       websocketUrl: string;
       model: string;
     };
@@ -1786,7 +1786,7 @@ interface ElectronAPI {
       refinerProvider?: string | null;
       refinerModel?: string | null;
       customAsr?: {
-        protocol: 'openai-realtime' | 'qwen-realtime';
+        protocol: 'openai-realtime' | 'qwen-realtime' | 'qwen-http-asr' | 'openai-http-transcriptions';
         websocketUrl: string;
         model: string;
       } | null;
@@ -5656,6 +5656,7 @@ interface ElectronAPI {
     runtimes: {
       /** ROADMAP 12.5: read-only status of the agent CLIs (path, version, pin match). */
       list: () => Promise<{ runtimes: import('@cindy/maker-core/runtime-status').RuntimeStatus[] }>;
+      updateHermes: () => Promise<import('../main/maker-ipc/runtimes').HermesUpdateResult>;
     };
     extPlugins: {
       /** ROADMAP 4.2b: local extension plugins (~/.cindy-harness/plugins) with their load state. */
@@ -6032,6 +6033,15 @@ interface ElectronAPI {
     providers: {
       list: () => Promise<import('@cindy/maker-core/providers-file').ProviderFileResult>;
       discover: () => Promise<import('@cindy/maker-core/providers-discovery').EndpointProbe[]>;
+      upsert: (entry: {
+        id: string;
+        kind: import('@cindy/model-providers').ProviderFileKind;
+        baseUrl: string;
+        keyEnv?: string;
+        capabilities?: { tools?: boolean; vision?: boolean; contextLength?: number };
+      }) => Promise<import('@cindy/maker-core/providers-file').ProviderFileResult>;
+      remove: (id: string) => Promise<import('@cindy/maker-core/providers-file').ProviderFileResult>;
+      openRouterCatalog: () => Promise<import('@cindy/maker-core/openrouter-catalog').OpenRouterCatalogResult>;
       getRouting: () => Promise<import('@cindy/maker-core/routing-file').RoutingParseResult>;
       requestRoutedTaskText: (
         args: import('@cindy/maker-core/routed-auxiliary').RoutedTaskTextRequest,
@@ -6043,7 +6053,7 @@ interface ElectronAPI {
       }>;
       setDefaultRoute: (input: {
         model: string;
-        provider: string;
+        provider?: string;
         baseUrl?: string;
       }) => Promise<{ route: { model?: string; provider?: string; baseUrl?: string } }>;
       listModels: () => Promise<{

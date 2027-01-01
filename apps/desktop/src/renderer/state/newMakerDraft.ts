@@ -18,6 +18,7 @@
  *     不是偏好记忆;静默还原会让旧目录无感知地带进新会话)
  */
 
+import { isForeignHermesModelId } from '@/lib/hermesModelId';
 import { useSyncExternalStore } from 'react';
 import { isDataOwnerPushStampCurrent } from '@/contexts/dataOwnerGeneration';
 import { sameModelRoute, type AppDefaultModelSelection } from '../../shared/appDefaultModelSelection';
@@ -387,28 +388,16 @@ function sanitize(raw: unknown): NewMakerDraft {
     const legacyPlanPermission = p.permissionMode === 'plan';
     let model = typeof p.model === 'string' && p.model.length > 0 ? p.model : fallback.model;
     // Hermes 不认 CC/Codex 遗留的前缀模型或其它厂商非 Hermes 命名
-    if (
-      v === 'hermes' &&
-      (model.startsWith('xai/') ||
-        model.startsWith('claude-') ||
-        model.startsWith('gpt-') ||
-        model.startsWith('chatgpt/') ||
-        model.includes('grok'))
-    ) {
+    if (v === 'hermes' && isForeignHermesModelId(model)) {
       model = fallback.model;
     }
+    // A Hermes model id names its own endpoint, so the slot never pins a source.
     const providerId =
-      typeof p.providerId === 'string' && p.providerId.length > 0 ? p.providerId : null;
-    // Hermes: a new task always starts on the Hermes home route (config.yaml), so the home owns
-    // model and source. Otherwise the last-used model rides along — on 2026-11-10 the home route
-    // was `hy4` while every new task still launched `deepseek-flash`, and the remembered
-    // `deepseek` source re-pinned it. An explicit pick still applies to the task being drafted
-    // (that is what `hermes-default` in the picker is for); it just does not become the default
-    // for later tasks. Use "Set ... as the Hermes home default" to change the default itself.
-    const routedModel = v === 'hermes' ? fallback.model : model;
-    const routedProviderId = v === 'hermes' ? null : providerId;
+      v !== 'hermes' && typeof p.providerId === 'string' && p.providerId.length > 0
+        ? p.providerId
+        : null;
     return {
-      model: routedModel,
+      model,
       effort: typeof p.effort === 'string' ? (p.effort as Effort) : fallback.effort,
       permissionMode:
         typeof p.permissionMode === 'string' && !legacyPlanPermission
@@ -416,7 +405,7 @@ function sanitize(raw: unknown): NewMakerDraft {
           : fallback.permissionMode,
       planMode: p.planMode === true || legacyPlanPermission,
       // providerId: 接受非空 string 或 null;脏数据 / 缺字段一律落 null(跟随默认路由)。
-      providerId: routedProviderId,
+      providerId,
     };
   };
   // modelChosenByVendor: 老版本 localStorage 没有这个字段 → 空对象兜底
@@ -531,12 +520,29 @@ function sanitize(raw: unknown): NewMakerDraft {
   };
 }
 
+/**
+ * A new Hermes task starts on the Hermes home default (config.yaml); a pick belongs to the
+ * task being drafted. So the slot is reset when a draft begins (app start, account switch,
+ * after a task was created) and never in `sanitize`: every draft write re-reads the stored
+ * draft through it, so resetting there undid a pick within the click that made it.
+ */
+function withHermesHomeModel(draft: NewMakerDraft): NewMakerDraft {
+  const { model, providerId } = defaultVendorPrefs('hermes');
+  return {
+    ...draft,
+    lastByVendor: {
+      ...draft.lastByVendor,
+      hermes: { ...draft.lastByVendor.hermes, model, providerId },
+    },
+  };
+}
+
 function loadFromStorage(): NewMakerDraft {
   if (typeof window === 'undefined') return makeDefault();
   try {
     const raw = window.localStorage.getItem(storageKey());
     if (!raw) return makeDefault();
-    return sanitize(JSON.parse(raw));
+    return withHermesHomeModel(sanitize(JSON.parse(raw)));
   } catch {
     return makeDefault();
   }
@@ -965,6 +971,14 @@ export function resetDraftWorkspaceTargets(): void {
     writableDirs: [],
     collab: { ...currentDraft.collab, enabled: false },
   });
+}
+
+/** The drafted task was created: the next Hermes task starts on the home default again. */
+export function resetHermesDraftModel(): void {
+  rebaseStoredDefaultTuplePreference();
+  currentDraft = withHermesHomeModel(currentDraft);
+  scheduleWrite({ preserveStoredDefaultTuplePreference: false });
+  emit();
 }
 
 /** 单字段写入 collab(便捷 setter,语义比 patchDraft({ collab: ... }) 更直接)。 */

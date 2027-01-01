@@ -74,4 +74,39 @@ describe('HarnessProvidersCard (ROADMAP 2.1b)', () => {
     expect(html).toContain('NAME of an environment variable');
     expect(formatEndpointCapabilities({ tools: false, vision: false })).toBe('text only');
   });
+
+  it('collapses large model lists (>5 models) and renders Add/Edit/Remove controls when handlers are wired', () => {
+    const parsed = parseProvidersFile({
+      providers: [
+        {
+          id: 'tokenhub',
+          kind: 'openai-compatible',
+          baseUrl: 'https://tokenhub.example/v1',
+          keyEnv: 'TOKENHUB_API_KEY',
+          capabilities: { tools: true, vision: false },
+        },
+      ],
+    });
+    const endpoints = projectProviderFileEndpoints(parsed.providers, [
+      {
+        id: 'tokenhub',
+        status: 'online',
+        models: ['m1', 'm2', 'm3', 'm4', 'm5', 'm6'],
+        latencyMs: 12,
+      },
+    ]);
+    const html = renderToStaticMarkup(
+      <HarnessProvidersCardView
+        endpoints={endpoints}
+        issues={[]}
+        onUpsert={async () => ({ ok: true })}
+        onRemove={async () => {}}
+      />,
+    );
+    expect(html).toContain('6 models available');
+    expect(html).toContain('Show models');
+    expect(html).toContain('Add Provider');
+    expect(html).toContain('Edit tokenhub');
+    expect(html).toContain('Remove tokenhub');
+  });
 });

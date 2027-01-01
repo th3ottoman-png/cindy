@@ -39,6 +39,33 @@ export async function restoreAutoReviewSteerIntent(
 /** Read only the user's authored text, never the decorated agent-facing projection. */
 export const readAutoReviewUserText = intentProjection.readText;
 
+/** Validate pastedTextRanges spans against sourceText; returns null on any invalid entry. */
+function readValidatedPastedRanges(
+  raw: unknown,
+  sourceText: string,
+): Array<{ start: number; end: number }> | null {
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) return null;
+  const ranges: Array<{ start: number; end: number }> = [];
+  for (const item of raw) {
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const { start, end } = item as Record<string, unknown>;
+    if (
+      typeof start !== 'number' ||
+      typeof end !== 'number' ||
+      !Number.isInteger(start) ||
+      !Number.isInteger(end) ||
+      start < 0 ||
+      end < start ||
+      end > sourceText.length
+    ) {
+      return null;
+    }
+    ranges.push({ start, end });
+  }
+  return ranges;
+}
+
 /** Resource changes discard old deictic grants, while preserving verified current authored text. */
 export function currentAutoReviewResourceIntent(
   content: unknown,
@@ -64,26 +91,32 @@ export function currentAutoReviewResourceIntent(
   // Queue admission carries Composer text; direct consumers may already carry
   // its agent-facing projection. Both must match this same persisted envelope.
   if (value.text !== wireText && projectPersistedAgentFacingUserText(content) !== wireText) return '';
-  // Pasted text still lacks a verified authored projection. Structured references,
-  // however, have validated spans: discard those spans, not the owner's adjacent
-  // request. Attached session transcripts are separate from value.text entirely.
-  if (Array.isArray(value.pastedTextRanges) && value.pastedTextRanges.length > 0) return '';
+  // Pasted text and structured references are untrusted spans: discard those spans
+  // so pasted/referenced text cannot authorize actions, without discarding the
+  // owner's adjacent typed request. Attached session transcripts are separate from
+  // value.text entirely.
+  const pastedRanges = readValidatedPastedRanges(value.pastedTextRanges, value.text);
+  if (pastedRanges === null) return '';
   const references = readAgentInputReferences(value.agentReferences, value.text);
   if (Array.isArray(value.agentReferences) && references.length !== value.agentReferences.length) return '';
+  const excludedSpans = [...references, ...pastedRanges].sort(
+    (left, right) => left.start - right.start || left.end - right.end,
+  );
   const parts: string[] = [];
   let cursor = 0;
-  for (const reference of references) {
-    parts.push(value.text.slice(cursor, reference.start));
-    cursor = reference.end;
+  for (const span of excludedSpans) {
+    if (span.start < cursor) return '';
+    parts.push(value.text.slice(cursor, span.start));
+    cursor = span.end;
   }
   parts.push(value.text.slice(cursor));
-  const textOutsideReferences = parts.join('');
-  const segments = value.quotesEncoded === true ? parseChatQuoteSegments(textOutsideReferences) : undefined;
-  const authoredText = segments ? joinChatQuoteTextSegments(segments) : textOutsideReferences;
-  // Composer serializes list structure outside reference/quote spans. A list
+  const textOutsideSpans = parts.join('');
+  const segments = value.quotesEncoded === true ? parseChatQuoteSegments(textOutsideSpans) : undefined;
+  const authoredText = segments ? joinChatQuoteTextSegments(segments) : textOutsideSpans;
+  // Composer serializes list structure outside reference/quote/pasted spans. A list
   // containing only those resources leaves markers, not a new owner request.
   // Keep all text verbatim if any line still contains actual authored content.
-  if ((references.length > 0 || segments?.some(segment => segment.kind === 'quote')) &&
+  if ((excludedSpans.length > 0 || segments?.some(segment => segment.kind === 'quote')) &&
       authoredText.split(/\r?\n/).every(line => /^[ \t]*(?:[-+*•]|[1-9]\d*[.)、])?[ \t]*$/.test(line))) return '';
   return authoredText;
 }

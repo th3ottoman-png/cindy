@@ -21,6 +21,7 @@
     "./intent-classifier": "./src/experts/intent-classifier.ts",
     "./capability-diff": "./src/experts/capability-diff.ts",
     "./providers-file": "./src/providers/providers-file.ts",
+    "./openrouter-catalog": "./src/providers/openrouter-catalog.ts",
     "./providers-discovery": "./src/providers/discovery.ts",
     "./extensions": "./src/extensions/registry.ts",
     "./adapter-extensions": "./src/agents/adapter-extensions.ts",

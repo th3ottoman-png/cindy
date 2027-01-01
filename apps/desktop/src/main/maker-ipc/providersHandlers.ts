@@ -7,8 +7,17 @@
 
 import * as path from 'node:path';
 
+import {
+  fetchOpenRouterCatalog,
+  type OpenRouterCatalogResult,
+} from '@cindy/maker-core/openrouter-catalog';
 import { discoverEndpoints, type DiscoveryOptions, type EndpointProbe } from '@cindy/maker-core/providers-discovery';
-import { loadProvidersFile, type ProviderFileResult } from '@cindy/maker-core/providers-file';
+import {
+  loadProvidersFile,
+  removeProviderFromFile,
+  upsertProviderInFile,
+  type ProviderFileResult,
+} from '@cindy/maker-core/providers-file';
 import {
   requestRoutedTaskText,
   type RoutedTaskTextDeps,
@@ -50,6 +59,23 @@ export function registerProvidersHandlers(registry: IpcHandlerRegistry, deps: Pr
     deps.assertTrusted(event);
     return loadProvidersFile(deps.file);
   });
+  registry.handle(MAKER_INVOKE.PROVIDERS_UPSERT, (event, rawEntry: unknown): ProviderFileResult => {
+    deps.assertTrusted(event);
+    return upsertProviderInFile(deps.file, rawEntry);
+  });
+  registry.handle(MAKER_INVOKE.PROVIDERS_REMOVE, (event, rawId: unknown): ProviderFileResult => {
+    deps.assertTrusted(event);
+    const id = typeof rawId === 'string' ? rawId : '';
+    if (!id.trim()) return loadProvidersFile(deps.file);
+    return removeProviderFromFile(deps.file, id);
+  });
+  registry.handle(
+    MAKER_INVOKE.PROVIDERS_OPENROUTER_CATALOG,
+    async (event): Promise<OpenRouterCatalogResult> => {
+      deps.assertTrusted(event);
+      return fetchOpenRouterCatalog();
+    },
+  );
   registry.handle(MAKER_INVOKE.PROVIDERS_DISCOVER, async (event): Promise<EndpointProbe[]> => {
     deps.assertTrusted(event);
     const { providers } = loadProvidersFile(deps.file);

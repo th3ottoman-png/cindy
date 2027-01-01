@@ -12,7 +12,11 @@ declare global {
     directLinkHost?: DirectLinkHostApi;
   }
 }
-const dispose = window.directLinkHost ? startDirectLinkHost(window.directLinkHost) : window.filePeerHost
-  ? startFilePeerHost(window.filePeerHost)
-  : startDesktopCaptureHost(window.desktopCapture);
+const dispose = window.directLinkHost
+  ? startDirectLinkHost(window.directLinkHost)
+  : window.filePeerHost
+    ? startFilePeerHost(window.filePeerHost)
+    : window.desktopCapture
+      ? startDesktopCaptureHost(window.desktopCapture)
+      : () => {};
 window.addEventListener('unload', dispose, { once: true });

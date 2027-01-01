@@ -132,6 +132,76 @@ export function describeHermesRunFailure(
   return readHermesLogFailureLine(home, options) ?? pickFailureLine(stderrTail);
 }
 
+const AGENT_LOG = path.join('logs', 'agent.log');
+/** One failed call logs ~10 KiB of traceback, and a swap is up to four of them. */
+const AGENT_LOG_TAIL_BYTES = 256 * 1024;
+
+export interface HermesFallback {
+  from: string;
+  to: string;
+  /** Why the first model failed, when the log says so. */
+  cause?: string;
+}
+
+/**
+ * The `fallback_model` swap of this run, from `agent.log` (measured on 1.1.2:
+ * `Fallback activated: A \u2192 B (provider)` after `API call failed \u2026 model=A summary=\u2026`).
+ * The stream-json output never mentions it, so without this the owner only sees the
+ * backup's error, or an answer from a model they did not pick.
+ */
+export function readHermesFallback(
+  home: string,
+  options: FailureDetailOptions = {},
+): HermesFallback | undefined {
+  let text: string;
+  try {
+    const file = path.join(home, AGENT_LOG);
+    const fd = fs.openSync(file, 'r');
+    try {
+      const size = fs.fstatSync(fd).size;
+      const length = Math.min(size, AGENT_LOG_TAIL_BYTES);
+      const buffer = Buffer.alloc(length);
+      fs.readSync(fd, buffer, 0, length, size - length);
+      text = buffer.toString('utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return undefined;
+  }
+  const lines = text.split(/\r?\n/).filter((line) => {
+    // `2026-12-30 17:22:52,969 INFO \u2026`, local time.
+    const stamp = /^(\d{4}-\d\d-\d\d) (\d\d:\d\d:\d\d),(\d{3}) /.exec(line);
+    if (!stamp) return false;
+    return options.notBeforeMs === undefined
+      || new Date(`${stamp[1]}T${stamp[2]}.${stamp[3]}`).getTime() >= options.notBeforeMs - MTIME_SKEW_MS;
+  });
+  for (let i = lines.length - 1; i >= 0; i -= 1) {
+    const swap = /Fallback activated: (\S+) \u2192 (\S+)/.exec(lines[i]);
+    if (!swap) continue;
+    const failed = lines
+      .slice(0, i)
+      .reverse()
+      .find((line) => line.includes('API call failed') && line.includes(`model=${swap[1]} `));
+    const cause = failed && /summary=(.+)$/.exec(failed)?.[1]?.trim().replace(/\.$/, '');
+    return { from: swap[1], to: swap[2], ...(cause ? { cause: cause.slice(0, MAX_LINE_CHARS) } : {}) };
+  }
+  return undefined;
+}
+
+/** Notice for a turn that succeeded, but on the backup model instead of the chosen one. */
+export function describeSuccessfulFallback(
+  event: unknown,
+  home: string,
+  options: FailureDetailOptions = {},
+): string | undefined {
+  const evt = event as { type?: unknown; exit_code?: unknown; is_error?: unknown } | null;
+  if (evt?.type !== 'result' || evt.is_error === true || evt.exit_code !== 0) return undefined;
+  const swap = readHermesFallback(home, options);
+  if (!swap) return undefined;
+  return `${swap.from} did not answer${swap.cause ? ` (${swap.cause})` : ''}, so the backup model ${swap.to} wrote this reply.`;
+}
+
 /**
  * A failing stream-json `result` names a non-zero `exit_code` but frequently no
  * `error` (measured). Fill it in before the event is forwarded, so the banner —
@@ -145,9 +215,16 @@ export function attachHermesFailureDetail(
   if (!event || typeof event !== 'object') return event;
   const evt = event as { type?: unknown; exit_code?: unknown; is_error?: unknown; error?: unknown };
   if (evt.type !== 'result') return event;
-  if (typeof evt.error === 'string' && evt.error.trim().length > 0) return event;
   const failed = evt.is_error === true || (typeof evt.exit_code === 'number' && evt.exit_code !== 0);
   if (!failed) return event;
-  const detail = describeHermesRunFailure(home, '', options);
-  return detail ? { ...evt, error: detail } : event;
+  const own = typeof evt.error === 'string' && evt.error.trim() ? evt.error.trim() : undefined;
+  const detail = own ?? describeHermesRunFailure(home, '', options);
+  const swap = readHermesFallback(home, options);
+  if (swap) {
+    return {
+      ...evt,
+      error: `${swap.from} failed${swap.cause ? `: ${swap.cause}` : ''}. The backup model ${swap.to} also failed${detail ? `: ${detail}` : ''}`,
+    };
+  }
+  return detail && !own ? { ...evt, error: detail } : event;
 }
