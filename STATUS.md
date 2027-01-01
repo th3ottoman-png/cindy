@@ -10,6 +10,34 @@ was weaker, the weaker label is used and the roadmap row reflects it.
 
 ---
 
+## 2027-01-01 (bs) - Uncommitted cleanup, Hermes 1.1.2 pin, Qwen fallback, 16 red desktop tests, PR #13 merge, and Cindy.app rebuild: `live-proven` (Hermes probes & Qwen fallback) / `unit-tested` (test debt & gates)
+
+- **Committed remaining November/December working-tree changes** (`fa5802a330`..`ad2518ad3a`):
+  - Auto-review pasted-text span exclusion (`autoReviewUserIntent.ts` + tests `46/46`).
+  - Settings → About: added `HermesVersionRow` (`maker:runtimes:update-hermes`) and removed upstream social links panel (`AboutSection.tsx`, `runtimes.ts`, `channels.ts`, `preload.ts`, `vite-env.d.ts`, tests `6/6` + `13/13` + `3/3`).
+  - Plugins recommended filter (`GhostPluginPage.tsx`: English-only + per-card hide/unhide) and `TurnUsageCard.tsx` focus polish (`80/80` related desktop test files, `1,526/1,526`).
+  - Committed `docs/code-review-2026-11-15.md` (C1 already closed in `fef8cfeec5`; R1–R4 remain open).
+- **Hermes 1.1.2 verification & pin bump (`01476122f6`):**
+  - Probed real installed `hermes-cindy` **v1.1.2** (`d8778557d325`) in isolated throwaway homes against a local SSE stub (`$0` spend, zero secrets): `--safe-mode --provider custom --base-url` exited 0 (`system/init` empty `session_id`, `result.session_id` populated, `agent.log` `API call #1: model=… provider=custom in=…`); `--safe-mode -t ''` sent **0 tools** vs **8 tools** without `-t ''`; `--yolo` `terminal` tool call stream-json event shapes matched `fake-hermes.mjs` (`real-hermes-1.1.2.ndjson` added); `--yolo --accept-hooks` fired `pre_tool_call` and blocked with exit 2; `fallback_model` with `provider: custom` + `base_url` + `key_env` failed over on primary HTTP 503 (`Fallback activated: …`, exit 0).
+  - Bumped `HERMES_CLI_PINNED_VERSION` to `'1.1.2'` and `CHAT_ONLY_TOOLSETS_MAX_EXCLUSIVE` to `'1.2.0'` in `packages/maker-hermes-manager/src/hermes-version.ts`, updated `hermes-manager.ts`, `fixture-parity.test.ts` (`PARITY_CLI_VERSION = '1.1.2'`), `chatOnlyVersionGuard.test.ts`, `fake-hermes.mjs`, `hermes-manager.test.ts`, `packages/maker-core/src/doctor/__tests__/cli.test.ts`, and `HANDOVER.md` §3.
+  - Verified: `maker-hermes-manager` `30/30` files (`467/467`), `maker-core` doctor `10/10` files (`79/79`), live `pnpm run doctor --only runtimes` → `OK runtime.hermes.pin Hermes 1.1.2 matches pin 1.1.2`. (Note: `runtime.hermes.canary-fresh` still warns until a live local-model canary runs with LM Studio/Ollama online.)
+- **Eliminated TokenHub single point of failure (live on `~/.hermes-cindy/config.yaml`):**
+  - Backed up to `~/.hermes-cindy/config.yaml.bak-2027-01-01-qwen-fallback`.
+  - Updated `fallback_model` via `writeHermesFallbackModel` (no hand-edit) to `provider: custom`, `model: qwen3.8-flash`, `base_url: https://token-plan.ap-southeast-1.maas.aliyuncs.com/compatible-mode/v1`, `key_env: QWEN_API_KEY` (`diff -u` confirmed only those 4 lines changed; `pnpm run doctor --only config` 0 failures, `config.hermes OK`).
+- **Fixed all 16 previously failing desktop test files** (ROADMAP §Debt closed `unit-tested`, `18/18` files incl. `scheduledSessions.test.ts` & `CouncilReviewButton.test.tsx`, `231 passed | 1 skipped`; plus `149/149` related renderer suites `2,444 passed`):
+  - Real bug: `apps/desktop/src/main/maker-ipc/scheduledSessions.ts` now enforces `assertSendDispatched` on `session.send` and cleans up its turn listener on throw.
+  - Main-process test alignment: `electron` mock `app` export (3 `localDb/ipc` files), `grok-oauth-login` mock (`piGatewaySessionAffinity`), `sessions` schema columns (`drizzle-proxy-perf`, `WorkerThreadTransport`), `'background'` + owner-readable `parentSessionId` (`remoteHistoryPagination`), `ENABLE_TOOL_SEARCH: 'false'` + virtual-workspace relative read path (`claudeHosted.e2e`), skipped deleted `maker-ipc/help.ts` assertion (`auxiliaryCustomNoAgentFallback`).
+  - Renderer discipline & contract alignment: shared `.modal-scrim`/`.modal-panel` on `NewProjectDialog` and `SessionMarkdownExportDialog`, `<Tip>` wrappers on 22 right-sidebar buttons, ladder font tokens (`text-10`/`text-11`/`font-semibold`) across 16 fork UI files + split-view exemption count on `MarkdownDiffBlock`, and Hermes-aware assertions in `chatInputModelSelectorRouting`, `orcaWorkflowRoute`, and `sessionAgentSwitchRemoteRouting.contract`. `design-inventory.mjs --check` green (`55` surfaces).
+  - Also caught and fixed during full 8-shard desktop run: `scheduledSessionsLive.test.ts` mock `send` updated to return `{ accepted: true }`, and `addProviderWizardPresetEntry.test.tsx` updated for `2212f6533c`'s QwenCloud Token Plan TTS host support (`token-plan.ap-southeast-1.maas.aliyuncs.com` + `token-plan.maas.qwencloudapi.com` → `qwen-audio-3.0-tts-plus`).
+- **Gates (Tier 2, Node `v22.24.0`, `unset NODE_OPTIONS XDT_ISOLATED`):**
+  - `pnpm check:test-hygiene`: **PASS** (`361 files within baseline`).
+  - `pnpm typecheck`: **PASS** (`37` workspace projects).
+  - `pnpm test:runner`: **PASS** (`615` tests: `613` pass, `0` fail, `2` Windows-only skipped).
+  - `pnpm test:unit:related`: all `27` non-desktop runnable workspaces **PASS**; unsharded `apps/desktop` hit the parked V8 teardown SIGSEGV (zero assertion failures), so verified via sanctioned split — **all 8 desktop shards (`1/8`–`8/8`) PASS**.
+- **PR #13 & release:** Marked PR #13 ready and merged into `main`; rebuilding and signing `/Applications/Cindy.app` + `Cindy-Hermes.dmg` next.
+
+---
+
 ## 2026-12-31 (br) - Voice input: English refinement rules, HTTP custom ASR (Qwen/OpenAI), and QwenCloud Token Plan TTS host: `live-proven`
 
 - **Changed:**
