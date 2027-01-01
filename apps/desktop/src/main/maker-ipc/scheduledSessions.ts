@@ -11,7 +11,7 @@ import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 import type { Maker, Session } from '@cindy/maker-core';
-import { isTerminalAgentErrorEvent } from '@cindy/maker-core';
+import { assertSendDispatched, isTerminalAgentErrorEvent } from '@cindy/maker-core';
 import { appendNote, readVaultConfig } from '@cindy/maker-core/vault-notes';
 import { defaultVaultConfigFile } from './vaultNotes.js';
 import {
@@ -342,6 +342,7 @@ export class ScheduledSessionsHost {
 
       // 5. Run turn: listen for text and wait for done
       let assistantText = '';
+      let unsubTurn: (() => void) | null = null;
       const turnPromise = new Promise<string>((resolve, reject) => {
         let settled = false;
         const unsub = session.onEvent((ev) => {
@@ -366,13 +367,19 @@ export class ScheduledSessionsHost {
             reject(new Error(typeof msg === 'string' ? msg : 'Turn failed'));
           }
         });
+        unsubTurn = () => {
+          settled = true;
+          unsub();
+        };
       });
+      turnPromise.catch(() => {});
 
       try {
-        await session.send({
+        const sendResult = await session.send({
           type: 'user',
           content: buildScheduledPrompt(schedule, now),
         });
+        assertSendDispatched(sendResult, 'scheduledSessions/runSchedule');
 
         const rawResult = await turnPromise;
         const resultText = rawResult.trim() || '(No output returned by agent)';
@@ -401,6 +408,7 @@ export class ScheduledSessionsHost {
         }
         return record;
       } catch (err) {
+        unsubTurn?.();
         const error = err instanceof Error ? err.message : String(err);
         const record: ScheduleRunRecord = {
           status: 'error',
