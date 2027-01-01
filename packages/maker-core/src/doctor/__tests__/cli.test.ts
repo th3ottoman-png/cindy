@@ -129,9 +129,15 @@ describe('scripts/cindy-doctor.mjs CLI (ROADMAP 14.2)', () => {
     expect(report.counts.fail).toBe(0);
     expect(report.counts.warn).toBeGreaterThanOrEqual(1);
     const byId = new Map(report.results.map((r: { id: string; severity: string; summary: string }) => [r.id, r]));
+    const hermesVersionSrc = await fs.readFile(
+      path.join(REPO_ROOT, 'packages/maker-hermes-manager/src/hermes-version.ts'),
+      'utf8',
+    );
+    const pinnedMatch = hermesVersionSrc.match(/HERMES_CLI_PINNED_VERSION\s*=\s*'([^']+)'/);
+    expect(pinnedMatch).toBeTruthy();
     expect(byId.get('runtime.hermes.pin')).toMatchObject({
       severity: 'warn',
-      summary: 'Hermes 0.23.0 installed, pin is 0.22.7',
+      summary: `Hermes 0.23.0 installed, pin is ${pinnedMatch![1]}`,
     });
     expect(byId.get('runtime.pi.present')).toMatchObject({
       severity: 'ok',

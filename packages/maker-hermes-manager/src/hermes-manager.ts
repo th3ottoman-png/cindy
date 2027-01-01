@@ -46,6 +46,8 @@ import {
   type PinnedSkillInstructions,
 } from '@cindy/maker-core/pinned-skill-invocation';
 import {
+  CHAT_ONLY_TOOLSETS_MAX_EXCLUSIVE,
+  CHAT_ONLY_TOOLSETS_MIN_VERSION,
   HERMES_CLI_PINNED_VERSION,
   supportsChatOnlyToolsets,
   readInstalledHermesVersion,
@@ -833,7 +835,7 @@ export class HermesManager {
         if (!supportsChatOnlyToolsets(installed)) {
           throw rpcError(
             'INVALID_PARAMS',
-            `chat-only mode needs a Hermes CLI from the measured line (0.22.7 up to 0.23.0); installed: ${installed ?? 'unknown'}. Its empty toolset list has not been verified, so Cindy will not claim the session has no tools.`,
+            `chat-only mode needs a Hermes CLI from the measured line (${CHAT_ONLY_TOOLSETS_MIN_VERSION} up to <${CHAT_ONLY_TOOLSETS_MAX_EXCLUSIVE}); installed: ${installed ?? 'unknown'}. Its empty toolset list has not been verified, so Cindy will not claim the session has no tools.`,
           );
         }
       }

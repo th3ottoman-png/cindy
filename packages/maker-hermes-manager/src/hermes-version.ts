@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 
-export const HERMES_CLI_PINNED_VERSION = '0.22.7' as const;
+export const HERMES_CLI_PINNED_VERSION = '1.1.2' as const;
 
 /**
  * ROADMAP 10.3 chat-only: `-t ''` (an empty toolset list) is how the built-in tools are removed,
@@ -8,12 +8,12 @@ export const HERMES_CLI_PINNED_VERSION = '0.22.7' as const;
  * `-t none` is rejected outright, and a future CLI could read an empty value as "unset" and quietly
  * hand the tools back. So chat-only is only allowed on the lines that were measured.
  *
- * Measured on: 0.22.7 (the pin the repo ships against) and 0.23.0 (the CLI actually installed on
- * this machine, 2026-11-11 — `--safe-mode -t ''` left the file absent while `--safe-mode` alone
- * created it). A new minor line must be measured before it is trusted again.
+ * Measured on: 0.22.7, 0.23.0, and 1.1.2 (2027-01-01 throwaway-home stub probe: `--safe-mode`
+ * sent 8 tools while `--safe-mode -t ''` sent 0 tools, exit 0). A new minor line (1.2.0+) must
+ * be measured before it is trusted again.
  */
 export const CHAT_ONLY_TOOLSETS_MIN_VERSION = '0.22.7' as const;
-export const CHAT_ONLY_TOOLSETS_MAX_EXCLUSIVE = '0.24.0' as const;
+export const CHAT_ONLY_TOOLSETS_MAX_EXCLUSIVE = '1.2.0' as const;
 
 function parseVersion(version: string | null | undefined): [number, number, number] | null {
   if (typeof version !== 'string') return null;
