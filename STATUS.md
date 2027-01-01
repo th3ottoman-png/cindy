@@ -34,7 +34,7 @@ was weaker, the weaker label is used and the roadmap row reflects it.
   - `pnpm typecheck`: **PASS** (`37` workspace projects).
   - `pnpm test:runner`: **PASS** (`615` tests: `613` pass, `0` fail, `2` Windows-only skipped).
   - `pnpm test:unit:related`: all `27` non-desktop runnable workspaces **PASS**; unsharded `apps/desktop` hit the parked V8 teardown SIGSEGV (zero assertion failures), so verified via sanctioned split — **all 8 desktop shards (`1/8`–`8/8`) PASS**.
-- **PR #13 & release:** Marked PR #13 ready and merged into `main`; rebuilding and signing `/Applications/Cindy.app` + `Cindy-Hermes.dmg` next.
+- **PR #13 & release:** Marked PR #13 ready and merged into `main` (`4dc5d48662`). Rebuilt packaged app (`release:package -- --platform darwin --arch arm64 --region global --no-sign`, `db:validate` + packaged smoke test green, rebuilt `hermes-mgr.mjs` with Hermes 1.1.2 pin), re-signed inside-out with `"M1ND Signing"`, built & signed `apps/desktop/release/Cindy-Hermes.dmg`, installed `/Applications/Cindy.app` (`codesign --verify --deep --strict` passed), and cleaned `apps/desktop/out`. Previous app backed up to `~/.cindy-harness/backups/Cindy-app-before-2027-01-01/Cindy.app`.
 
 ---
 
